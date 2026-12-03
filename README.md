@@ -1,2 +1,2 @@
-# WCS-regression
-Regression for Amazon Perú 
+# WCS-Risk Analysis
+Risk Analysis Using Negative Binomial Hurdle Regression for Napo, Ecuador
