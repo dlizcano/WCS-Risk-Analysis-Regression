@@ -1,7 +1,8 @@
 Hermes.md
-This file provides guidance to Hermes Agent when working with code in this repository.
+This file provides guidance to Hermes Agent when working with R code in this repository.
 
 Analysis Overview
+The analysis has two sections. The first section provides details on the geospatial methods used to extract the spatial data (raster, point, and vector). The second section is a Negative Binomial Hurdle Regression Model. These methods specifically pertain to the explanation of how each variable used in the final regression model and R spatial tools used to extract these variables. 
 
 
 Documentation
