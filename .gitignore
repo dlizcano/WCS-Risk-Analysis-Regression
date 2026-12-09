@@ -1,0 +1,9 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+/.quarto/
+**/*.quarto_ipynb
+posts/2026-12-07-regression1/data
+posts/2026-12-07-dataprep/data

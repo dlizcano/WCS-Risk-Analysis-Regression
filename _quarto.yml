@@ -1,0 +1,86 @@
+project:
+  type: website
+  output-dir: docs
+
+# Meta
+description-meta: "Gold Mining and Deforestation. Risk Analysis Using Negative Binomial Hurdle Regression Models for Napo River Ecuador"
+author-meta: "Diego Lizcano"
+
+website:
+#  google-analytics:
+#    tracking-id: "G-2XMZ0PKMPK" # Replace with your own actual GA4 tracking ID
+#    anonymize-ip: true
+  title: "Gold Mining and Deforestation. Risk Analysis"
+  llms-txt: true # add llms.txt to the site
+  site-url: "https://dlizcano.github.io/cameratrap"
+  favicon: favicon.png
+  description: "GIS | Spatial Model | Data visualization | R enthousiast"
+  cookie-consent: false
+  twitter-card: true
+  open-graph:
+    site-name: "Gold Mining and Deforestation. Risk Analysis"
+  comments:
+    utterances:
+      repo: dlizcano/WCS-Risk-Analysis-Regression
+  page-navigation: true
+  back-to-top-navigation: true
+  navbar:
+    right:
+      # - dataprep.qmd
+      # - about.qmd
+      - icon: github
+        href: https://github.com/dlizcano
+      - icon: twitter
+        href: https://twitter.com/dlizcano
+      - icon: rss
+        href: index.xml
+  page-footer:
+    background: gray
+    # left: This Camera Trap Blog is licensed under <br>[{{< fa brands creative-commons >}} {{< fa brands creative-commons-by >}} Creative Commons CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)</span>
+    right: Built with {{< fa heart title="a heart" >}}, [{{< fa brands r-project >}}](https://www.r-project.org/about.html) and 
+      [![](https://quarto.org/quarto.png){fig-alt="Quarto" width=65px}](https://quarto.org/) 
+    center: |
+     <a class="link-light me-1" href="https://bsky.app/profile/dlizcano.bsky.social" title="Bluesky" target="_blank" rel="noopener">{{< fa brands bluesky >}}</a>
+     <a class="link-light me-1" href="https://linkedin.com/in/lizcano" title="LinkedIn" target="_blank" rel="noopener">{{< fa brands linkedin >}}</a>
+     <a class="link-light me-1" href="https://github.com/dlizcano" title="github" target="_blank" rel="noopener">{{< fa brands github >}}</a>
+     <a class="link-light me-1" href="https://orcid.org/0000-0002-9648-0576" title="orcid" target="_blank" rel="noopener">{{< fa brands orcid >}}</a>
+     <a class="link-light me-1" href="https://scholar.google.com/citations?user=P6110SYAAAAJ&hl=en" title="Google Scholar" target="_blank"rel="noopener">{{< fa brands google-scholar >}}</a>
+
+
+format:
+  html:
+    toc: true
+    theme:
+      light: flatly
+      dark: darkly
+    css: styles.css
+    code-link: true
+    code-block-bg: "gray70" 
+    code-fold: true
+    highlight-style: arrow
+    mainfont: Fira Sans
+    fig-dpi: 350
+    fig-align: center
+    fig-width: 8
+    fig-asp: 0.75 # 1 / pi
+    fig-format: png
+    include-in-header: "files/includes/_academic.qmd" # badges
+
+
+
+editor: visual
+lightbox: true
+
+knitr:
+  opts_chunk:
+    collapse: true
+    comment: "#>"
+
+execute:
+  freeze: auto
+  message: false
+  warning: false
+  echo: true
+
+filters:
+  - include-code-files

@@ -1,0 +1,509 @@
+---
+title: 'Data Preparation to extracting covariates for the regression analyses'
+subtitle: "👨💻 Preparing the spatial data"
+description: "Workflow from mapping data to extract the relevent info per hexagon"
+author: 
+  - name: 'Diego J. Lizcano'
+    orcid: 0000-0002-9648-0576
+    affiliation: "WCS"
+    # affiliation-url: "https://wildmon.ai/team"
+date: '2026-12-06'
+file-modified: Sys.Date()
+categories: [R, spatial, GIS, Napo, Ecuador, Maps]
+image: 'img/preview.png'
+draft: false
+citation: true
+bibliography: C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/grateful-refs.bib
+---
+
+```{r}
+#| label: renv
+#| include: false
+# https://www.joelnitta.com/posts/2024-01-11_using_renv_with_blog/
+# library(renv)
+# renv::use(lockfile = "renv.lock")
+
+library(quarto) # R Interface to 'Quarto' Markdown Publishing System
+library(styler) # Non-Invasive Pretty Printing of R Code
+```
+
+These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages andd functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
+
+The table below lists the variables, how they were measured/coded, how they are labeled in the shared database/shapefile, what specific geospatial methods were used to extract them, and from which data source.
+
+## Load packages 📦
+
+First we load some R packages
+
+```{r packages, include=TRUE}
+
+library(grateful) # Facilitate Citation of R Packages
+library(readxl) # Read Excel Files
+library(readr) # Read CSV Files
+library(sf) # Simple Features for R
+library(leaflet) # maps in html
+library(mapview) # Interactive Viewing of Spatial Data in R
+library(DT) # datatable
+library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
+library(tidyverse) # Easily Install and Load the 'Tidyverse'
+# library(glue) # Functions for string interpolation
+library(terra) # Raster analisys
+library(elevatr) # Elevation download and extraction
+library(tmap) # Map visualization
+
+# for mapview
+# Replace CartoDB with open providers (e.g., Esri and OpenStreetMap)
+mapviewOptions(
+  basemaps = c("Esri.WorldGrayCanvas", "OpenStreetMap", "Esri.WorldImagery", "OpenTopoMap")
+)
+
+```
+
+## Load spatial data 🛢️
+
+```{r data, include=TRUE}
+### y
+Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM")
+
+### AOI 
+area <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/01_Study_Area/01_Study_Area_SNAPP_AGM.shp")
+hexagons <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/02_Analysis_Units/02_Analysis_Units_100_ha.shp")
+
+### Covs
+urban_area <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2024_MAPBIOMAS_Urban_Infrastructure/2024_MAPBIOMAS_Urban_Infrastructure.shp")
+river2 <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2025_IGM_Rivers_Double/2025_IGM_Rivers_Double.shp")
+river1 <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2025_IGM_Rivers_Single/2025_IGM_Rivers_Single.shp")
+populated <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2025_INEC_GOOGLE_Locations_Point/2025_INEC_GOOGLE_Locations_Point.shp")
+gas_market <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_OSM_Gas_S_Markets_Points/2026_OSM_Gas_S_Markets_Points.shp") |> st_zm(drop = TRUE, what = "ZM")
+road <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Roads_OSM_Ecuador/roads_lines_Napo.gpkg") |> st_transform(crs(Deforest))
+
+PA <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Protected_Areas/WDPCA_v5_-1386159677785666403.gpkg") |> st_transform(crs(Deforest))
+
+pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Pop_Density/ecu_pop_2026_CN_100m_R2025A_v1.tif") |> project(crs(Deforest))
+
+
+
+
+
+```
+
+#### Lets make a simple map 🗺
+
+```{r map1}
+
+##### Plot basic map
+
+tm_shape(area) +
+    tm_lines(col="green") +
+    tm_add_legend(
+      type = "lines",
+      col = "green",
+      title = "Area of interest") +
+tm_shape(hexagons) +
+    tm_lines(col="purple") +
+    tm_add_legend(
+      type = "lines",
+      col = "purple",
+      title = "Area of data (100 ha)") +
+tm_shape(Deforest) +
+    tm_polygons(col="red") +
+        tm_add_legend(
+      type = "lines",
+      col = "red",
+      title = "Deforested surface by mining") +
+tm_shape(urban_area) +
+    tm_polygons(col="black") +
+        tm_add_legend(
+      type = "lines",
+      col = "black",
+      title = "Urban area") +
+tm_shape(populated) + # not very good!
+    tm_dots(fill="black", size = 0.5) +
+tm_shape(gas_market) +
+    tm_bubbles( shape ="amenity", size = 0.5,
+    size.legend = tm_legend(position = tm_pos_out("right", "center", pos.v = "bottom"))) +    
+
+tm_shape(river1) +
+    tm_lines(col="blue") +   
+tm_shape(river2) +
+    tm_lines(col="blue") +  
+    tm_add_legend(
+      type = "lines",
+      col = "blue",
+      title = "River") +
+tm_shape(road) +
+    tm_lines(col="brown") +  
+    tm_add_legend(
+      type = "lines",
+      col = "brown",
+      title = "Road") +
+    tm_basemap("OpenStreetMap") +
+      tm_scalebar()
+
+```
+
+Not very good...
+
+#### Lets make an interactive map 🗺
+
+```{r map2}
+
+################# Mapview
+# Combine several layers with different extents
+m <- mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
+  mapview(road, color = "brown", alpha=0.5) + 
+  mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
+  mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
+  mapview(Deforest, alpha=0.5, color = "red", col.regions="red") +
+  mapview(urban_area, alpha=0.5, alpha.regions = 0.2, color = "gold", col.regions="gold")  
+    
+
+  
+
+# Get the bounding box of the layer you want to zoom to (must be in WGS84 / EPSG:4326)
+bbox <- st_bbox(st_transform(hexagons, 4326))
+
+# Update the underlying leaflet map view
+m@map <- m@map %>% 
+  fitBounds(
+    lng1 = as.numeric(bbox["xmin"]),
+    lat1 = as.numeric(bbox["ymin"]),
+    lng2 = as.numeric(bbox["xmax"]),
+    lat2 = as.numeric(bbox["ymax"])
+  )
+
+m
+
+
+
+
+
+
+
+
+```
+
+## Get elevation and derived terrain 📡
+
+The elevation was obtained as a digital elevation model (DEM) by `get_elev_raster` and from this we calculated the derived maps slope, aspect, and roughness.
+
+```{r elev}
+
+# let make a 3K buffer around the hexagons
+datos_sf_buff  <- st_buffer(hexagons, 3000)
+# get elevation raster from AWS using the 3K buffer
+elevation_detailed <- rast(get_elev_raster(datos_sf_buff, z = 9, clip="bbox", neg_to_na=TRUE))
+# fix name
+names(elevation_detailed) <- "elevation"
+
+slope_map<-terrain(elevation_detailed, v="slope", unit='degrees', neighbors=8)
+aspect_map<-terrain(elevation_detailed, v="aspect", unit='degrees', neighbors=8)
+roughness_map <- terrain(elevation_detailed, v = c("roughness"))
+
+# make a stack
+terrain_covs <- c(elevation_detailed, slope_map, aspect_map, roughness_map)
+
+# plot the map
+tm_shape (terrain_covs) +
+  tm_raster (palette = "-RdYlGn",
+             style = "cont"
+#             col.legend =tm_legend(
+#                orientation = "landscape")
+            ) + #
+
+  tm_facets (ncol=4) + # ncol=2
+  tm_layout (panel.labels = c("Elevation", 
+                             "Slope",
+                             "Aspect",
+                             "Roughness"),
+            scale = 0.7) +
+tm_shape(hexagons) +
+  tm_lines()
+  
+
+
+# Load forest map... it is huge!
+# forest_type <- rast("C:/CodigoR/CameraTrapCesar/posts/2026-01-01-wildlifeinsights-to-detections/raster/2017_coverage_lclu.tif") 
+
+# cut the huge forest map to 3K buffer
+# forest_type_cropped <- crop(forest_type, elevation_detailed)
+
+# lets remove the huge map from memory to save RAM
+# rm(forest_type)
+
+
+# per_tree_cov <- rast("C:/CodigoR/WCS-CameraTrap/raster/latlon/Veg_Cont_Fields_Yearly_250m_v61/Perc_TreeCov/MOD44B_Perc_TreeCov_2022_065.tif") |> project(crs(Deforest), threads = 5,      # Or an integer like threads = 8
+#  filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/2022_per_tree_cov.tif") 
+
+# cut the huge tree cover map to 3K buffer
+# per_tree_cov_cropped <- crop(per_tree_cov, elevation_detailed)
+
+# save per_tree_cov_cropped SpatRaster to a GeoTIFF file
+# writeRaster(per_tree_cov_cropped, filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/per_tree_cov_cropped.tif", overwrite = TRUE)
+
+# load per_tree_cov_cropped
+per_tree_cov_cropped <- rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/per_tree_cov_cropped.tif")
+
+per_tree_cov_cropped[per_tree_cov_cropped >= 100] <- NA # Replace values >= 100 with NA
+
+names(per_tree_cov_cropped) <- "tree_cov"
+
+# lets remove the huge map from memory to save RAM
+# rm(per_tree_cov)
+
+# Forest Integrity Index
+FLII2022 <- rast("C:/CodigoR/WCS_2024/FLI/raster/FLII_final/FLII_2022.tif") |> project(crs(Deforest), threads = 6)
+# cut the huge FLII map to 3K buffer
+FLII2022_cropped <- crop(FLII2022, elevation_detailed)
+names(FLII2022_cropped) <- "flii_2022"
+# lets remove the huge map from memory to save RAM
+rm(FLII2022)
+
+# plot the FLII  map
+tm_shape (FLII2022_cropped) +
+  tm_raster (palette = "-RdYlGn",
+             style = "cont"
+#             col.legend =tm_legend(
+#                orientation = "landscape")
+            ) + #
+  # tm_facets (ncol=4) + # ncol=2
+  tm_layout (panel.labels = c("Flii"),
+            scale = 0.7) +
+tm_shape(hexagons) +
+  tm_lines()
+  
+
+# plot the Percent tree cover map
+tm_shape (per_tree_cov_cropped) +
+  tm_raster (palette = "-RdYlGn",
+             style = "cont"
+#             col.legend =tm_legend(
+#                orientation = "landscape")
+            ) + #
+  # tm_facets (ncol=4) + # ncol=2
+  tm_layout (panel.labels = c("Flii"),
+            scale = 0.7) +
+tm_shape(hexagons) +
+  tm_lines()
+  
+
+
+
+################ extract
+# extract covs using points (datos_sf) and add to sites
+# covs <- cbind(sites, terra::extract(SiteCovsRast, sites))
+
+elev <- terra::extract(elevation_detailed, hexagons, fun = mean, na.rm = TRUE)
+# forest_typ <- terra::extract(forest_type_cropped, datos_sf)
+tree_cov <- terra::extract(per_tree_cov_cropped, hexagons, fun = mean, na.rm = TRUE)
+slope <- terra::extract(slope_map, hexagons, fun = mean, na.rm = TRUE)
+aspect <- terra::extract(aspect_map, hexagons, fun = mean, na.rm = TRUE)
+roughness <- terra::extract(roughness_map, hexagons, fun = mean, na.rm = TRUE)
+flii <- terra::extract(FLII2022_cropped, hexagons, fun = mean, na.rm = TRUE)
+population <- terra::extract(pop_den, hexagons, fun = mean, na.rm = TRUE)
+
+########### join in a table
+library(purrr)
+df_list <- list(elev, tree_cov, slope, aspect, roughness, flii, population)
+
+# Left join all dataframes by "id" (can swap with full_join, inner_join, etc.)
+raster_df <- reduce(df_list, left_join, by = "ID")
+
+
+
+
+
+
+
+```
+
+In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We ploted the maps using `tmap`.
+
+## Organize the data 🗃️
+
+Using the function `terra::extract()` we get the covariates values and add those to a table.
+
+We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
+
+We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads
+
+```{r organize}
+
+# 1. Convert sf points to terra SpatVector
+market_pts_vect <- gas_market  |> filter(amenity=="marketplace") |> vect()
+gas_pts_vect <- gas_market  |> filter(amenity=="fuel") |> vect()
+road_pts_vect <- road |> vect()
+river1_pts_vect <- river1 |> st_transform(crs(elevation_detailed)) |> vect()
+river2_pts_vect <- river2 |> st_transform(crs(elevation_detailed)) |> vect()
+
+# 2. Build a template raster matching your extent and resolution (e.g., 100 m)
+r_template_maket <- rast(ext(elevation_detailed), resolution = 100, crs = crs(elevation_detailed))
+r_template_gas <- rast(ext(gas_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+r_template_urban <- rast(ext(elevation_detailed), resolution = 100, crs = crs(elevation_detailed))
+
+# 2a Create a template raster with your desired resolution (in CRS linear units)
+r_template_road <- rast(ext(road_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+r_template_river1 <- rast(ext(river1_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+r_template_river2 <- rast(ext(river2_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+
+
+# 3. Compute distance to nearest point (in meters by default)
+# Align extent, resolution, and origin
+# Use method = "bilinear" for continuous data, or "near" for categorical data
+market_dist_raster <- distance(r_template_maket, market_pts_vect) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+gas_dist_raster <- distance(r_template_gas, gas_pts_vect) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+
+
+# 3a Rasterize lines (non-NA on lines, NA elsewhere)
+road_r_lines <- rasterize(road_pts_vect, r_template_road, field = 1)
+river1_r_lines <- rasterize(river1_pts_vect, r_template_river1, field = 1)
+river2_r_lines <- rasterize(river2_pts_vect, r_template_river2, field = 1)
+
+# 3b Rasterize polygons (1 inside polygons, NA outside)
+r_poly_raster <- rasterize(vect(urban_area), r_template_urban, field = 1)
+
+# 4. Compute distance from every cell to the nearest line cell. Use for lines
+road_dist_raster <- distance(road_r_lines) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+river1_dist_raster <- distance(river1_r_lines) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+river2_dist_raster <- distance(river2_r_lines) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+
+# 4a Compute distance (in map units, e.g., meters) to nearest polygon cell
+urban_dist_raster <- distance(r_poly_raster) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
+
+
+
+rast_distances <- c(urban_dist_raster,
+                    river2_dist_raster,
+                    river1_dist_raster,
+                    road_dist_raster,
+                    gas_dist_raster,
+                    market_dist_raster)
+
+# add names                    
+names(rast_distances) <- c("urban","river2","river1","road","gas", "market")
+
+# plot the raster distance maps
+tm_shape (rast_distances) +
+  tm_raster (palette = "-RdYlGn",
+             style = "cont"
+#             col.legend =tm_legend(
+#                orientation = "landscape")
+            ) + #
+
+  tm_facets (ncol=3) + # ncol=2
+  tm_layout (panel.labels = c("urban","river2","river1","road","gas", "market"),
+            scale = 0.7) +
+tm_shape(hexagons) +
+  tm_lines()
+  
+
+
+################# Extract mean distance
+rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean, na.rm = TRUE)
+
+
+
+
+```
+
+### Convert Deforestation Polygon to 1 - 0 (logistic regresion response) 🛠️
+
+```{r deforest}
+
+# Load your spatial data (shapefiles, geopackages, etc.)
+grid_poly <- hexagons
+target_poly <- Deforest
+
+# Ensure both layers use the exact same Coordinate Reference System (CRS)
+target_poly <- st_transform(target_poly, st_crs(grid_poly))
+
+# Check for intersection: returns a list of matching indices for each feature
+intersections <- st_intersects(grid_poly, target_poly)
+
+# Convert to logical (TRUE/FALSE) or binary (1/0)
+# lengths() > 0 checks if at least one target polygon intersected
+grid_poly$present_logical <- lengths(intersections) > 0
+grid_poly$deforestation_present  <- as.factor(as.integer(lengths(intersections) > 0))
+
+### Add ID sequentially 
+hexagons$ID <- seq(1: dim(hexagons)[1])
+
+# 1. Calculate the original area of poly1
+poly1 <- hexagons %>%
+  mutate(total_area = st_area(.))
+
+# 2. Compute the intersection
+inter <- st_intersection(poly1, Deforest)
+
+# 3. Calculate intersected area and percentage
+inter <- inter %>%
+  mutate(
+    intersect_area = st_area(.),
+    pct_overlap = as.numeric((intersect_area / total_area) * 100)
+  )
+
+# Assuming poly1 has a unique identifier column named 'id'
+summary_overlap <- inter %>%
+  st_drop_geometry() %>%
+  group_by(ID) %>%
+  summarise(
+    deforested_area = sum(intersect_area),
+    percent_overlap = as.numeric((sum(intersect_area) / first(total_area)) * 100)
+  )
+
+# Join back to the original poly1 spatial object
+poly1_final <- left_join(poly1, summary_overlap, by = "ID") %>%
+  mutate(percent_overlap = tidyr::replace_na(percent_overlap, 0))
+
+#### replace NAs
+poly1_final$deforested_area[is.na(poly1_final$deforested_area)] <- 0 # Replace NA values with 0
+
+mapview(poly1_final, zcol= "deforested_area") #, at = c(0, 1)) #burst = TRUE)
+
+deforestation_final <- poly1_final[,6] |> st_drop_geometry() |> as.data.frame() 
+
+```
+
+## Add all covariates to a single table 🔢
+
+```{r table}
+
+regre_table1 <- cbind(deforestation_final, rast_distances_extracted, poly1_final$percent_overlap) 
+regre_table <- left_join(regre_table1, raster_df) |> st_drop_geometry()
+datatable(regre_table)
+write_csv(regre_table, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")
+```
+
+## Package Citation
+
+```{r citation}
+pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
+pkgs
+
+```
+
+## Sesion info
+
+<details>
+
+<summary>Session info</summary>
+
+```{r sessioninfo, echo=FALSE}
+#| label: sessioninfo
+options(width = 120)
+devtools::session_info()
+```
+
+</details>

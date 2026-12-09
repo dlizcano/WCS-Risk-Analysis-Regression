@@ -1,0 +1,7 @@
+# Gold Mining and Deforestation. Risk Analysis
+
+> GIS | Spatial Model | Data visualization | R enthousiast
+
+## Pages
+
+- [index](https://dlizcano.github.io/cameratrap/index.llms.md)
