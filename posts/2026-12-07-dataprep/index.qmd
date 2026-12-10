@@ -27,7 +27,7 @@ library(quarto) # R Interface to 'Quarto' Markdown Publishing System
 library(styler) # Non-Invasive Pretty Printing of R Code
 ```
 
-These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages andd functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
+These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages and functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
 
 The table below lists the variables, how they were measured/coded, how they are labeled in the shared database/shapefile, what specific geospatial methods were used to extract them, and from which data source.
 
@@ -61,9 +61,10 @@ mapviewOptions(
 
 ## Load spatial data 🛢️
 
+
 ```{r data, include=TRUE}
-### y
-Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM")
+### y 
+Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM") # deforestation by alluvial mining
 
 ### AOI 
 area <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/01_Study_Area/01_Study_Area_SNAPP_AGM.shp")
@@ -83,14 +84,23 @@ pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-
 
 
 
-
-
 ```
 
+We have uploaded: 
+- Deforestation by alluvial mining.  
+- Area of interest: 4 Napo river basins.  
+- Hexagons of 100 hectares each are our unit of analysis.  
+- Urban areas, mainly infrastructure mapped by MapBiomas.  
+- Rivers: we have single line and 2 line rivers.  
+- Populated points from Google (not very good!).  
+- Gas and Market Points. From Open Street Map.  
+- Roads from OSM.  
+- Protected Areas by WDPCA.  
+- Population density (mean by 100^2 m).  
+
+```{r eval=FALSE, echo=FALSE}
+
 #### Lets make a simple map 🗺
-
-```{r map1}
-
 ##### Plot basic map
 
 tm_shape(area) +
@@ -142,9 +152,9 @@ tm_shape(road) +
 
 ```
 
-Not very good...
 
-#### Lets make an interactive map 🗺
+
+### Lets make a simple and interactive map 🗺
 
 ```{r map2}
 
@@ -182,6 +192,8 @@ m
 
 
 ```
+
+> Deforest in red is deforestation by alluvial mining. 
 
 ## Get elevation and derived terrain 📡
 
@@ -281,7 +293,7 @@ tm_shape (per_tree_cov_cropped) +
 #                orientation = "landscape")
             ) + #
   # tm_facets (ncol=4) + # ncol=2
-  tm_layout (panel.labels = c("Flii"),
+  tm_layout (panel.labels = c("% Tree Cover"),
             scale = 0.7) +
 tm_shape(hexagons) +
   tm_lines()
@@ -317,15 +329,17 @@ raster_df <- reduce(df_list, left_join, by = "ID")
 
 ```
 
-In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We ploted the maps using `tmap`.
+In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We plotted the maps using `tmap`.
 
 ## Organize the data 🗃️
 
-Using the function `terra::extract()` we get the covariates values and add those to a table.
+Using the function `terra::extract()` we got the covariate value and added those to a table.
 
 We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
 
 We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads
+
+
 
 ```{r organize}
 
@@ -418,7 +432,9 @@ rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean,
 
 ```
 
-### Convert Deforestation Polygon to 1 - 0 (logistic regresion response) 🛠️
+### Overlap deforestation and hexagons get deforested area (m^2) per hexagon 🛠️
+
+We calculated the percentage of hexagon (100 ha) deforested, and the total area deforested per hexagon in m^2. 
 
 ```{r deforest}
 
@@ -426,61 +442,63 @@ rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean,
 grid_poly <- hexagons
 target_poly <- Deforest
 
-# Ensure both layers use the exact same Coordinate Reference System (CRS)
-target_poly <- st_transform(target_poly, st_crs(grid_poly))
-
-# Check for intersection: returns a list of matching indices for each feature
-intersections <- st_intersects(grid_poly, target_poly)
-
-# Convert to logical (TRUE/FALSE) or binary (1/0)
-# lengths() > 0 checks if at least one target polygon intersected
-grid_poly$present_logical <- lengths(intersections) > 0
-grid_poly$deforestation_present  <- as.factor(as.integer(lengths(intersections) > 0))
-
-### Add ID sequentially 
-hexagons$ID <- seq(1: dim(hexagons)[1])
-
-# 1. Calculate the original area of poly1
-poly1 <- hexagons %>%
-  mutate(total_area = st_area(.))
-
-# 2. Compute the intersection
-inter <- st_intersection(poly1, Deforest)
-
-# 3. Calculate intersected area and percentage
-inter <- inter %>%
+grid_poly <- hexagons %>%
+  st_make_valid() %>%
   mutate(
-    intersect_area = st_area(.),
-    pct_overlap = as.numeric((intersect_area / total_area) * 100)
+    ID = row_number(),
+    total_area = st_area(.)
   )
 
-# Assuming poly1 has a unique identifier column named 'id'
-summary_overlap <- inter %>%
+deforest_union <- Deforest %>%
+  st_make_valid() %>%
+  st_union()
+
+summary_overlap <- st_intersection(grid_poly, deforest_union) %>%
+  mutate(intersect_area = st_area(.)) %>%
   st_drop_geometry() %>%
   group_by(ID) %>%
   summarise(
     deforested_area = sum(intersect_area),
-    percent_overlap = as.numeric((sum(intersect_area) / first(total_area)) * 100)
+    percent_overlap = round(as.numeric((sum(intersect_area) / first(total_area)) * 100), 
+                            digits = 1),
+    .groups = "drop"
   )
 
-# Join back to the original poly1 spatial object
-poly1_final <- left_join(poly1, summary_overlap, by = "ID") %>%
-  mutate(percent_overlap = tidyr::replace_na(percent_overlap, 0))
+zero_area <- 0 * grid_poly$total_area[1]
 
-#### replace NAs
-poly1_final$deforested_area[is.na(poly1_final$deforested_area)] <- 0 # Replace NA values with 0
+hexagons_final <- grid_poly %>%
+  left_join(summary_overlap, by = "ID") %>%
+  mutate(
+    deforested_area = coalesce(deforested_area, zero_area),
+    percent_overlap = replace_na(percent_overlap, 0),
+    deforestation_present = as.integer(percent_overlap > 0)
+  )
 
-mapview(poly1_final, zcol= "deforested_area") #, at = c(0, 1)) #burst = TRUE)
 
-deforestation_final <- poly1_final[,6] |> st_drop_geometry() |> as.data.frame() 
+
+
+# remove geometry and make data frame
+deforestation_final <- hexagons_final |> 
+                       st_drop_geometry() |> 
+                       as.data.frame() |> 
+                       dplyr::select("ID", "total_area", "deforested_area", 
+                                     "percent_overlap", "deforestation_present")
+
+mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area by mining") + #, at = c(0, 1)) #burst = TRUE)
+  mapview(Deforest, alpha=0.5, color = "red", col.regions="red", layer.name = "Deforestation by mining")
+  
+
+
 
 ```
+
+> Deforested area by mining in Hexagons is our response variable. 
 
 ## Add all covariates to a single table 🔢
 
 ```{r table}
 
-regre_table1 <- cbind(deforestation_final, rast_distances_extracted, poly1_final$percent_overlap) 
+regre_table1 <- left_join(deforestation_final, rast_distances_extracted, by="ID") 
 regre_table <- left_join(regre_table1, raster_df) |> st_drop_geometry()
 datatable(regre_table)
 write_csv(regre_table, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")

@@ -1,4 +1,4 @@
-These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages andd functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
+These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages and functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
 
 The table below lists the variables, how they were measured/coded, how they are labeled in the shared database/shapefile, what specific geospatial methods were used to extract them, and from which data source.
 
@@ -36,8 +36,8 @@ mapviewOptions(
 Code
 
 ``` r
-### y
-Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM")
+### y 
+Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM") # deforestation by alluvial mining
 #> Reading layer `PM001_SUPERFICIE_DEFORESTADA' from data source 
 #>   `C:\github\WCS-Risk-Analysis-Regression\posts\2026-12-07-dataprep\data\2026_MAAP_Report_249_Amazon_Mining_Napo\PM001_SUPERFICIE_DEFORESTADA.shp' 
 #>   using driver `ESRI Shapefile'
@@ -142,67 +142,18 @@ pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-
                                           
 ```
 
-#### Lets make a simple map 🗺
+We have uploaded: - Deforestation by alluvial mining.\
+- Area of interest: 4 Napo river basins.\
+- Hexagons of 100 hectares each are our unit of analysis.\
+- Urban areas, mainly infrastructure mapped by MapBiomas.\
+- Rivers: we have single line and 2 line rivers.\
+- Populated points from Google (not very good!).\
+- Gas and Market Points. From Open Street Map.\
+- Roads from OSM.\
+- Protected Areas by WDPCA.\
+- Population density (mean by 100^2 m).
 
-Code
-
-``` downlit
-
-##### Plot basic map
-
-tm_shape(area) +
-    tm_lines(col="green") +
-    tm_add_legend(
-      type = "lines",
-      col = "green",
-      title = "Area of interest") +
-tm_shape(hexagons) +
-    tm_lines(col="purple") +
-    tm_add_legend(
-      type = "lines",
-      col = "purple",
-      title = "Area of data (100 ha)") +
-tm_shape(Deforest) +
-    tm_polygons(col="red") +
-        tm_add_legend(
-      type = "lines",
-      col = "red",
-      title = "Deforested surface by mining") +
-tm_shape(urban_area) +
-    tm_polygons(col="black") +
-        tm_add_legend(
-      type = "lines",
-      col = "black",
-      title = "Urban area") +
-tm_shape(populated) + # not very good!
-    tm_dots(fill="black", size = 0.5) +
-tm_shape(gas_market) +
-    tm_bubbles( shape ="amenity", size = 0.5,
-    size.legend = tm_legend(position = tm_pos_out("right", "center", pos.v = "bottom"))) +    
-
-tm_shape(river1) +
-    tm_lines(col="blue") +   
-tm_shape(river2) +
-    tm_lines(col="blue") +  
-    tm_add_legend(
-      type = "lines",
-      col = "blue",
-      title = "River") +
-tm_shape(road) +
-    tm_lines(col="brown") +  
-    tm_add_legend(
-      type = "lines",
-      col = "brown",
-      title = "Road") +
-    tm_basemap("OpenStreetMap") +
-      tm_scalebar()
-```
-
-[![](index_files/figure-html/map1-1.png)](index_files/figure-html/map1-1.png)
-
-Not very good…
-
-#### Lets make an interactive map 🗺
+### Lets make a simple and interactive map 🗺
 
 Code
 
@@ -234,6 +185,8 @@ m@map <- m@map %>%
 
 m
 ```
+
+> Deforest in red is deforestation by alluvial mining.
 
 ## Get elevation and derived terrain 📡
 
@@ -349,7 +302,7 @@ tm_shape (per_tree_cov_cropped) +
 #                orientation = "landscape")
             ) + #
   # tm_facets (ncol=4) + # ncol=2
-  tm_layout (panel.labels = c("Flii"),
+  tm_layout (panel.labels = c("% Tree Cover"),
             scale = 0.7) +
 tm_shape(hexagons) +
   tm_lines()
@@ -385,11 +338,11 @@ df_list <- list(elev, tree_cov, slope, aspect, roughness, flii, population)
 raster_df <- reduce(df_list, left_join, by = "ID")
 ```
 
-In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We ploted the maps using `tmap`.
+In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We plotted the maps using `tmap`.
 
 ## Organize the data 🗃️
 
-Using the function [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html) we get the covariates values and add those to a table.
+Using the function [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html) we got the covariate value and added those to a table.
 
 We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
 
@@ -491,7 +444,9 @@ Code
 rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean, na.rm = TRUE)
 ```
 
-### Convert Deforestation Polygon to 1 - 0 (logistic regresion response) 🛠️
+### Overlap deforestation and hexagons get deforested area (m^2) per hexagon 🛠️
+
+We calculated the percentage of hexagon (100 ha) deforested, and the total area deforested per hexagon in m^2.
 
 Code
 
@@ -501,58 +456,53 @@ Code
 grid_poly <- hexagons
 target_poly <- Deforest
 
-# Ensure both layers use the exact same Coordinate Reference System (CRS)
-target_poly <- st_transform(target_poly, st_crs(grid_poly))
-
-# Check for intersection: returns a list of matching indices for each feature
-intersections <- st_intersects(grid_poly, target_poly)
-
-# Convert to logical (TRUE/FALSE) or binary (1/0)
-# lengths() > 0 checks if at least one target polygon intersected
-grid_poly$present_logical <- lengths(intersections) > 0
-grid_poly$deforestation_present  <- as.factor(as.integer(lengths(intersections) > 0))
-
-### Add ID sequentially 
-hexagons$ID <- seq(1: dim(hexagons)[1])
-
-# 1. Calculate the original area of poly1
-poly1 <- hexagons %>%
-  mutate(total_area = st_area(.))
-
-# 2. Compute the intersection
-inter <- st_intersection(poly1, Deforest)
-
-# 3. Calculate intersected area and percentage
-inter <- inter %>%
+grid_poly <- hexagons %>%
+  st_make_valid() %>%
   mutate(
-    intersect_area = st_area(.),
-    pct_overlap = as.numeric((intersect_area / total_area) * 100)
+    ID = row_number(),
+    total_area = st_area(.)
   )
 
-# Assuming poly1 has a unique identifier column named 'id'
-summary_overlap <- inter %>%
+deforest_union <- Deforest %>%
+  st_make_valid() %>%
+  st_union()
+
+summary_overlap <- st_intersection(grid_poly, deforest_union) %>%
+  mutate(intersect_area = st_area(.)) %>%
   st_drop_geometry() %>%
   group_by(ID) %>%
   summarise(
-    total_intersect_area = sum(intersect_area),
-    percent_overlap = as.numeric((sum(intersect_area) / first(total_area)) * 100)
+    deforested_area = sum(intersect_area),
+    percent_overlap = round(as.numeric((sum(intersect_area) / first(total_area)) * 100), 
+                            digits = 1),
+    .groups = "drop"
   )
 
-# Join back to the original poly1 spatial object
-poly1_final <- left_join(poly1, summary_overlap, by = "ID") %>%
-  mutate(percent_overlap = tidyr::replace_na(percent_overlap, 0))
+zero_area <- 0 * grid_poly$total_area[1]
+
+hexagons_final <- grid_poly %>%
+  left_join(summary_overlap, by = "ID") %>%
+  mutate(
+    deforested_area = coalesce(deforested_area, zero_area),
+    percent_overlap = replace_na(percent_overlap, 0),
+    deforestation_present = as.integer(percent_overlap > 0)
+  )
 
 
 
-mapview(grid_poly, zcol= "deforestation_present") #, at = c(0, 1)) #burst = TRUE)
+
+# remove geometry and make data frame
+deforestation_final <- hexagons_final |> 
+                       st_drop_geometry() |> 
+                       as.data.frame() |> 
+                       dplyr::select("ID", "total_area", "deforested_area", 
+                                     "percent_overlap", "deforestation_present")
+
+mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area by mining") + #, at = c(0, 1)) #burst = TRUE)
+  mapview(Deforest, alpha=0.5, color = "red", col.regions="red", layer.name = "Deforestation by mining")
 ```
 
-Code
-
-``` downlit
-
-deforestation_final <- grid_poly[,6] |> st_drop_geometry() |> as.data.frame() 
-```
+> Deforested area by mining in Hexagons is our response variable.
 
 ## Add all covariates to a single table 🔢
 
@@ -560,7 +510,7 @@ Code
 
 ``` downlit
 
-regre_table1 <- cbind(deforestation_final, rast_distances_extracted, poly1_final$percent_overlap) 
+regre_table1 <- left_join(deforestation_final, rast_distances_extracted, by="ID") 
 regre_table <- left_join(regre_table1, raster_df) |> st_drop_geometry()
 datatable(regre_table)
 ```
@@ -568,7 +518,7 @@ datatable(regre_table)
 Code
 
 ``` downlit
-# write_csv(regre_table, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression_1/data/regre_table.csv")
+write_csv(regre_table, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")
 ```
 
 ## Package Citation
@@ -596,7 +546,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-08
+    #>  date     2026-12-10
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -604,6 +554,8 @@ Session info
     #>  package           * version   date (UTC) lib source
     #>  abind               1.4-8     2024-09-12 [1] CRAN (R 4.6.0)
     #>  base64enc           0.1-6     2026-02-02 [2] CRAN (R 4.6.0)
+    #>  bit                 4.6.0     2025-03-06 [1] CRAN (R 4.6.1)
+    #>  bit64               4.8.2     2026-05-19 [1] CRAN (R 4.6.1)
     #>  brew                1.0-10    2023-12-16 [1] CRAN (R 4.6.1)
     #>  bslib               0.11.0    2026-05-16 [2] CRAN (R 4.6.1)
     #>  cachem              1.1.0     2024-05-16 [2] CRAN (R 4.6.1)
@@ -719,6 +671,7 @@ Session info
     #>  uuid                1.2-2     2026-01-23 [1] CRAN (R 4.6.0)
     #>  vctrs               0.7.3     2026-04-11 [1] CRAN (R 4.6.1)
     #>  viridisLite         0.4.3     2026-02-04 [1] CRAN (R 4.6.1)
+    #>  vroom               1.7.1     2026-03-31 [1] CRAN (R 4.6.1)
     #>  withr               3.0.3     2026-06-19 [1] CRAN (R 4.6.1)
     #>  wk                  0.9.5     2025-12-18 [1] CRAN (R 4.6.1)
     #>  xfun                0.60      2026-07-09 [1] CRAN (R 4.6.1)
