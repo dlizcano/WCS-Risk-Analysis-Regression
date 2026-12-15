@@ -1,0 +1,256 @@
+---
+title: 'Hurdle regression'
+subtitle: "👨💻 When the data has lots of zeros"
+description: "Workflow to predict deforestation by mining"
+author: 
+  - name: 'Diego J. Lizcano'
+    orcid: 0000-0002-9648-0576
+    affiliation: "WCS"
+    # affiliation-url: "https://wildmon.ai/team"
+date: '2026-12-05'
+file-modified: Sys.Date()
+categories: [R, spatial, GIS, Napo, Ecuador, Maps]
+image: 'img/preview.png'
+draft: false
+citation: true
+bibliography: C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/grateful-refs.bib
+---
+
+```{r}
+#| label: renv
+#| include: false
+# https://www.joelnitta.com/posts/2024-01-11_using_renv_with_blog/
+# library(renv)
+# renv::use(lockfile = "renv.lock")
+
+library(quarto) # R Interface to 'Quarto' Markdown Publishing System
+library(styler) # Non-Invasive Pretty Printing of R Code
+```
+
+## Load packages 📦
+
+First we load some R packages
+
+```{r packages, include=TRUE}
+
+library(grateful) # Facilitate Citation of R Packages
+library(readxl) # Read Excel Files
+library(readr) # Read CSV Files
+
+library(DT) # datatable
+library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
+
+# library(glue) # Functions for string interpolation
+library(pscl) # Hurdle regression modeling 
+library(corrr) # correlations 
+library(corrplot) # correlations
+library(brms)            # Bayesian modeling through Stan
+library(emmeans)         # Calculate marginal effects in fancy ways
+library(tidybayes)       # Manipulate Stan objects in a tidy way
+library(broom)           # Convert model objects to data frames
+library(broom.mixed)     # Convert brms model objects to data frames
+library(scales)          # For formatting numbers with commas, percents, and dollars
+library(patchwork)       # For combining plots
+library(ggh4x)           # For nested facets in ggplot
+library(ggtext)          # Use markdown and HTML in ggplot text
+library(MetBrewer)       # Use pretty artistic colors
+# library(gapminder)       # Country-year panel data from the Gapminder project
+# library(palmerpenguins)  # Penguin data!
+library(MuMIn) # multimodel inference
+library(metafor)
+eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact 
+library(visreg) # see trend
+library(MASS) # stepAIC
+library(sjPlot) # statistical models tools
+
+library(dplyr) # dataframes plyr
+library(tidyverse) # Easily Install and Load the 'Tidyverse'
+
+# Custom ggplot theme to make pretty plots
+# Get the font at https://fonts.google.com/specimen/Jost
+theme_nice <- function() {
+  theme_minimal(base_family = "Jost") +
+    theme(panel.grid.minor = element_blank(),
+          plot.title = element_text(family = "Jost", face = "bold"),
+          axis.title = element_text(family = "Jost Medium"),
+          strip.text = element_text(family = "Jost", face = "bold",
+                                    size = rel(1), hjust = 0),
+          strip.background = element_rect(fill = "grey80", color = NA))
+}
+
+# Use the cmdstanr backend for Stan because it's faster and more modern than the
+# default rstan You need to install the cmdstanr package first
+# (https://mc-stan.org/cmdstanr/) and then run cmdstanr::install_cmdstan() to
+# install cmdstan on your computer.
+options(mc.cores = 6,
+        brms.backend = "cmdstanr")
+
+# Set some global Stan options
+CHAINS <- 3
+ITER <- 2000
+WARMUP <- 1000
+BAYES_SEED <- 1234
+
+```
+
+## Load covariate data 🛢️
+
+```{r data, include=TRUE}
+# Use the Johnson color palette
+clrs <- MetBrewer::met.brewer("Johnson")
+
+### y
+regre_table <- read.csv("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")
+
+
+regre_table <- regre_table |> 
+  dplyr::rename(
+    deforestation_percent = percent_overlap,
+    population_2026 = ecu_pop_2026_CN_100m_R2025A_v1
+  )
+
+#### replace NAs
+regre_table$population_2026[is.na(regre_table$population_2026)] <- 0 # Replace NA values with 0
+
+
+DT::datatable(regre_table)
+
+
+```
+
+
+## Regular OLS model on an unlogged outcome
+
+## Hurdle regression model
+
+A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
+
+How the Two Parts Work:
+
+- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the "hurdle" (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros).
+
+- Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
+
+![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
+
+
+### Intercept-only hurdle model
+
+hurdle_gamma(link = "log", link_hu = "logit")
+
+```{r}
+
+model_gdp_hurdle <- brm(
+  bf(deforested_area  ~ buildings + road + slope + flii_2016,
+     hu ~ 1),
+  data = regre_table,
+  family = hurdle_lognormal(), #hurdle_gamma(link = "log", link_hu = "logit"), #
+  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  silent = 2
+)
+
+tidy(model_gdp_hurdle)
+
+hu_intercept <- tidy(model_gdp_hurdle) |> 
+  filter(term == "hu_(Intercept)") |> 
+  pull(estimate)
+
+# Logit scale intercept
+hu_intercept
+
+
+# Transformed to a probability/proportion
+plogis(hu_intercept)
+
+
+# Exponential
+pp_check(model_gdp_hurdle)
+
+# Logged
+pred <- posterior_predict(model_gdp_hurdle)
+bayesplot::ppc_dens_overlay(y = log1p(regre_table$deforested_area), 
+                            yrep = log1p(pred[1:10,]))
+
+
+```
+
+We can make a histogram of predicted draws from the model
+
+```{r}
+pred_gdp_hurdle <- model_gdp_hurdle |> 
+  predicted_draws(newdata = tibble(road = 1000, slope= 10, flii_2016=9, buildings=10)) |>
+  mutate(is_zero = .prediction == 0,
+         .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
+
+ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
+  geom_histogram(aes(fill = is_zero), binwidth = 2500, 
+                 boundary = 0, color = "white") +
+  geom_vline(xintercept = 0) + 
+  scale_x_continuous(labels = (scale_cut = cut_short_scale())) +
+  scale_fill_manual(values = c(clrs[4], clrs[1]), 
+                    guide = guide_legend(reverse = TRUE)) +
+  labs(x = "Deforestation", y = "Count", fill = "Is zero?",
+       title = "Predicted deforestation per distance to roads") +
+  coord_cartesian(xlim = c(-2500, 75000)) +
+  theme_nice() +
+  theme(legend.position = "bottom")
+
+
+
+```
+
+### Hurdle model with additional terms
+
+```{r}
+model_def_hurdle_slope <- brm(
+  bf(deforested_area  ~ road,
+     hu ~ slope),
+  data = regre_table,
+  family = hurdle_lognormal(),#hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
+  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  silent = 2
+)
+
+tidy(model_def_hurdle_slope)
+
+hurdle_intercept <- tidy(model_def_hurdle_slope) |> 
+  filter(term == "hu_(Intercept)") |> 
+  pull(estimate)
+
+hurdle_lifeexp <- tidy(model_def_hurdle_slope) |> 
+  filter(term == "hu_road") |> 
+  pull(estimate)
+
+plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
+
+
+```
+
+A one km increase in road distance thus decreases the probability of seeing a 0 in slope by 0.6 percentage, on average.
+
+```{r}
+conditional_effects(model_def_hurdle_slope)
+conditional_effects(model_def_hurdle_slope, dpar = "hu")
+```
+
+## Package Citation
+
+```{r citation}
+pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
+pkgs
+
+```
+
+## Sesion info
+
+<details>
+
+<summary>Session info</summary>
+
+```{r sessioninfo, echo=FALSE}
+#| label: sessioninfo
+options(width = 120)
+devtools::session_info()
+```
+
+</details>

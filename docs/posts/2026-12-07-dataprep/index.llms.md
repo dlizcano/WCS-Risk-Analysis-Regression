@@ -732,7 +732,7 @@ BibTeX citation:
   author = {J. Lizcano, Diego},
   title = {Data {Preparation} to Extracting Covariates for the
     Regression Analyses},
-  date = {2026-12-06},
+  date = {2026-12-07},
   url = {https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/},
   langid = {en}
 }
@@ -740,4 +740,4 @@ BibTeX citation:
 
 For attribution, please cite this work as:
 
-J. Lizcano, Diego. 2026. “Data Preparation to Extracting Covariates for the Regression Analyses.” December 6. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/>.
+J. Lizcano, Diego. 2026. “Data Preparation to Extracting Covariates for the Regression Analyses.” December 7. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/>.

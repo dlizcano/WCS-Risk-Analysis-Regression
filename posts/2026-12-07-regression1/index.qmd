@@ -1,13 +1,13 @@
 ---
 title: 'Regression analysis'
-subtitle: "👨💻 Hurdle Regression Model"
-description: "Workflow from covariates table to select the best predictors for deforestation by mining"
+subtitle: "👨💻 Selecting best predictors"
+description: "Workflow from covariates table to select the best predictors for deforestation area by mining"
 author: 
   - name: 'Diego J. Lizcano'
     orcid: 0000-0002-9648-0576
     affiliation: "WCS"
     # affiliation-url: "https://wildmon.ai/team"
-date: '2026-12-07'
+date: '2026-12-06'
 file-modified: Sys.Date()
 categories: [R, spatial, GIS, Napo, Ecuador, Maps]
 image: 'img/preview.png'
@@ -102,7 +102,7 @@ regre_table <- read.csv("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07
 
 regre_table <- regre_table |> 
   dplyr::rename(
-    deforestation_percent = poly1_final.percent_overlap,
+    deforestation_percent = percent_overlap,
     population_2026 = ecu_pop_2026_CN_100m_R2025A_v1
   )
 
@@ -132,7 +132,7 @@ correlated_pairs <- data.frame(
   r = cor_mat[high_cor]
 )
 
-print(correlated_pairs[order(-abs(correlated_pairs$r)), ])
+
 
 # 4. Plot the correlation matrix with hierarchical clustering
 corrplot::corrplot(
@@ -147,11 +147,20 @@ corrplot::corrplot(
   diag = FALSE
 )
 
+
+
 ```
 
-Lets remove roughness and flii_2022
 
-## Distribution of deforestation by mining on 100 ha hexagons
+#### Higly correlated: 
+
+```{r}
+print(correlated_pairs[order(-abs(correlated_pairs$r)), ])
+```
+
+Lets remove roughness and deforestation_percent 
+
+## Distribution of deforestation area by mining on 100 ha hexagons
 
 ```{r}
 
@@ -191,7 +200,9 @@ plot_dist_logged <- regre_table |>
   scale_fill_manual(values = c(clrs[4], clrs[1]), 
                     guide = guide_legend(reverse = TRUE)) +
   labs(x = "Deforestation area", y = "Count", fill = "Is zero?",
-       subtitle = "Normally shaped, with a bunch of zeros;\nit's hard to interpret intuitively though") +
+       subtitle = "Log transformed\n
+       Normally shaped, with a bunch of zeros;\n
+       it's hard to interpret intuitively though") +
   theme_nice() +
   theme(legend.position = "bottom")
 
@@ -200,25 +211,88 @@ plot_dist_logged
 
 ```
 
+The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model... 
+Lets test for it:
+
+```{r}
+library(dplyr)
+library(glmmTMB)
+library(DHARMa)
+
+dat <- regre_table %>%
+    mutate(
+        prop_defor = deforested_area / total_area,
+        defor_pos  = ifelse(deforested_area > 0, deforested_area, NA_real_)
+    )
+
+# Optional: inspect missing values (ecu_pop_2026_CN_100m_R2025A_v1 has NAs)
+# Use a consistent complete-case subset when comparing models with predictors:
+dat_cc <- dat %>%
+    filter(!is.na(buildings), !is.na(slope), !is.na(road), !is.na(flii_2016))
+
+# --- 1. Positive-only (deforested_area > 0): Gamma vs. Log-normal ---
+m_gamma <- glmmTMB(
+    deforested_area ~ buildings + slope + road ,
+    data   = subset(dat_cc, deforested_area > 0),
+    family = Gamma(link = "log")
+)
+
+# Log-normal via Gaussian GLM on log(deforested_area)
+# Note: to compare on the original area scale, add the Jacobian term -2 * sum(log(y))
+m_lognorm <- lm(
+    log(deforested_area) ~ buildings + slope + road ,
+    data = subset(dat_cc, deforested_area > 0)
+)
+
+
+# summary(m_gamma)
+plot(simulateResiduals(m_gamma))
+plot(simulateResiduals(m_lognorm))
+
+# --- 2. Zero-Inflated Beta on proportion in [0, 1) ---
+# glmmTMB beta_family() handles exact 0s when ziformula is specified
+m_zib <- glmmTMB(
+    prop_defor ~  buildings + road + slope  ,
+    ziformula = ~  buildings + road + slope ,
+    data      = dat_cc, #subset(dat_cc, deforested_area > 0),
+    family    = beta_family(link = "logit")
+)
+
+# summary(m_zib)
+plot(simulateResiduals(m_zib))
+
+AIC(m_lognorm, m_gamma, m_zib)
+
+
+```
+> The best fit for deforested area distribution are Zero-Inflated and Beta distribution
+
+
 ## Which model predicts Deforestation area the best?
 
-Information-theoretic approaches provide methods for model selection and (multi)model inference that differ quite a bit from more traditional methods based on null hypothesis testing (e.g., Anderson, 2008; Burnham & Anderson, 2002). These methods can also be used in the meta-analytic context when model fitting is based on likelihood methods.
+Information-theoretic approaches provide methods for model selection and multi-model inference that differ quite a bit from more traditional methods based on null hypothesis testing (e.g., Anderson, 2008; Burnham & Anderson, 2002). These methods can also be used in the meta-analytic context when model fitting is based on likelihood methods.
 
-We will now examine the fit and plausibility of various models, focusing on models that contain none, one, and up to nine of these possible predictors covariates.
+We will now examine the fit and plausibility of various models, focusing on models that contain none, one, and up to 15 of these possible predictors covariates.
 
-With level = 1, we stick to models with main effects only. This implies that there are $2^9$ = 512 possible models in the candidate set to consider. Since we want to keep the results for all these models (the default is to only keep up to 100 model fits), We set confsetsize=512.
+With level = 1, we stick to models with main effects only. This implies that there are $2^15$ = 32768 possible models in the candidate set to consider. Since we want to keep the results for all these models (the default is to only keep up to 100 model fits), We set confsetsize=32768.
 
 With crit=“AICc”, we select the Akaike Information Criterion corrected by small sample size, in this case: the AICc that we would like to compute for each model and that should be used for model selection and multimodel inference.
 
 ```{r}
 
-dat_table <- regre_table |> dplyr::select (deforested_area, urban, river1, road, gas, market, elevation, tree_cov, slope, population_2026) # |> scale() |> as.data.frame()
+dat_table <- regre_table |> dplyr::select (deforested_area, buildings, urban, 
+                                           pub_building, river1, river2, 
+                                           road, gas, market, elevation, 
+                                           tree_cov, slope, aspect, flii_2016, 
+                                           population_2026) |> filter(deforested_area > 0) |> as.data.frame()
 
-full <- lm(deforested_area~., data=dat_table)
+full <- glm(deforested_area~., 
+            data= dat_table,
+            family = Gamma(link = "log"),
+            na.action = "na.fail")
 
-# Now we can fit all 512 models and examine those models whose AICc value is no more than 2 units away from that of the best model with:
+# Now we can fit all 32768 models and examine those models whose AICc value is no more than 2 units away from that of the best model with:
 
-options(na.action = "na.fail")
 
 res <- MuMIn::dredge(full, 
               rank = "AICc", 
@@ -233,51 +307,61 @@ plot(res)
 
 ```
 
-The graph shows the number of times the covariable was selected in each of the 512 models
+The graph shows the number of times the covariable was selected in each of the 32768 models
 
-## Now we refit best linear model
+### Now we refit best model
 
 ```{r}
 
-# 8. Refit best linear model
+# 8. Refit best  model
 bestmodel <- MuMIn::get.models(res, 1)[[1]]
-z <- lm(bestmodel, data = dat_table)
-sjPlot::tab_model(summary(z))
+z1 <- glm(bestmodel, 
+         family = Gamma(link = "log"),
+                        data = dat_table)
+# Table
+sjPlot::tab_model((z1))
+
+# catepillar plot
+modelplot(z1, coef_omit = "Intercept") +
+    geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
+
+
+
+```{r eval=FALSE, echo=FALSE}
 
 ### Checking best models assumptions
 
-```{r}
 library(see)
 library(performance)
-result2 <- check_normality(z)
 
-plot(result2, type = "density")
-result2
+# result2 <- check_normality(z)
+# 
+# plot(result2, type = "density")
+# result2
+# 
+# plot(result2, type = "qq")
+# plot(result2, type = "pp")
+# 
+# 
+# result3 <- check_heteroscedasticity(z)
+# plot(result3)
+# 
 
-plot(result2, type = "qq")
-plot(result2, type = "pp")
-
-
-result3 <- check_heteroscedasticity(z)
-plot(result3)
-
-
-
-
-out <- check_model(z)
-plot(out, type = "discrete_both")
+# out <- check_model(z)
+# plot(out, type = "discrete_both")
 
 
 ```
 
-Do not meet normality and the posterior predictive check is not that good. But is normality is that important…?
 
+
+
+```{r eval=FALSE, echo=FALSE}
 ### Lets see the trends
-
-```{r}
-
-visreg ::visreg(z, xvar = c("population_2026", "tree_cov"  ))
+visreg ::visreg(z1, xvar = c("buildings", "slope"),
+               trans = exp, 
+               scale = "response")
 ```
 
 ## A GLM global model with best performing covariates 
@@ -286,198 +370,116 @@ visreg ::visreg(z, xvar = c("population_2026", "tree_cov"  ))
 library(modelsummary)
 library(ggplot2)
 
-mod <- glm(deforested_area ~ 
-            scale(population_2026) + 
-            scale(tree_cov) + 
-            scale(urban) + 
+global <- glm(deforested_area ~ 
+            scale(buildings) + 
+            scale(slope) + 
+            scale(flii_2016) + 
             scale(road) +
-            scale(river1) ,
+            scale(population_2026) ,
+            family = Gamma(link = "log"),
+            na.action = "na.fail",
           data = dat_table)
 
+
 # Plot sorted coefficients (omitting the intercept)
-modelplot(mod, coef_omit = "Intercept") +
+modelplot(global, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 
-
+sjPlot::tab_model((global))
 
 ```
 
+
+```{r, eval=FALSE, echo=FALSE}
+
 ## Adding interactions
 
-```{r}
 # put in a table
-dat2 <- regre_table |> dplyr::select(tree_cov, 
-                                     urban, 
+dat2 <- dat_table |> dplyr::select(buildings, 
+                                     slope, 
+                                     flii_2016, 
                                      road, 
-                                     river1, 
                                      deforested_area, 
                                      population_2026)
 
 # 12. Include all two-way interactions
-z <- lm(deforested_area ~ (.)^2, data = dat2)
-z2 <- MASS::stepAIC(z, upper = ~., lower = ~1, direction = "both")
+mod2 <- glm(deforested_area ~ (.)^2, 
+         family = Gamma(link = "log"),
+         na.action = "na.fail",
+         data = dat2)
 
-sjPlot::tab_model(summary(z2))
+z2 <- MASS::stepAIC(mod2, upper = ~., lower = ~1, direction = "both")
+
+sjPlot::tab_model((z2))
 ```
 
-Too complex!
 
-### Lets try stepwise model selection by AIC
 
-Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a stepwise search strategy (hopefully) to find the “best” model (the model minimizing the AIC score) given certain restrictions.
+```{r, eval=FALSE, echo=FALSE}
+#### Model tends and interaction
+
+visreg::visreg(z2, xvar = c("slope", "road"))
+visreg::visreg2d(z2, "slope", "flii_2016")
+```
+
+
+## Lets try a stepwise model selection by AIC
+
+Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a stepwise search strategy to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
 
 ```{r}
-z1 <- MASS::stepAIC(full, direction = "both")
-sjPlot::tab_model(summary(z1))
+z3 <- MASS::stepAIC(full, direction = "both", k = 2)
+
+# Table
+sjPlot::tab_model((z3))
+
+out4 <- check_model(z3)
+# catepillar plot
+plot_model(z3, vline.color = "green", type = "std")
 
 
-out2 <- check_model(z1)
-plot(out2, type = "discrete_both")
 
 
 ```
 
-### Model trends
 
-```{r}
-
-visreg::visreg(z1, xvar = c("road", "elevation", "tree_cov", "population_2026"))
-```
 
 ## Which model is be the best?
 
-#### Lets compare the models by performance
+### Lets compare the models by performance
 
 Using several "indicators"
 
 ```{r}
-lm1 <- lm(deforested_area ~ tree_cov + population_2026, data = dat_table )
+# lm1 <- lm(deforested_area ~ tree_cov + population_2026, data = dat_table )
+# 
+# lm2 <- lm(deforested_area ~ road + elevation + tree_cov + 
+#     population_2026, data = dat_table)
+# 
+# lm3 <- lm(deforested_area ~ tree_cov + urban + road + river1 + 
+#     tree_cov:road + tree_cov:river1 + urban:road + urban:river1 + 
+#     road:river1, data = dat2)
 
-lm2 <- lm(deforested_area ~ road + elevation + tree_cov + 
-    population_2026, data = dat_table)
-
-lm3 <- lm(deforested_area ~ tree_cov + urban + road + river1 + 
-    tree_cov:road + tree_cov:river1 + urban:road + urban:river1 + 
-    road:river1, data = dat2)
-
-result <- compare_performance(lm1, lm2, lm3)
+result <- compare_performance(z1,  z3, global)
 
 DT::datatable(result)
 
 plot(result)
 
 ```
+> The best performing model is z3 = deforested_area ~ buildings + road + slope + flii_2016, 
+    family = Gamma(link = "log") 
 
-## Model selection
 
-## Regular OLS model on an unlogged outcome
-
-## Hurdle regression model
-
-A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
-
-How the Two Parts Work:
-
-- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the "hurdle" (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros).
-
-- Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
-
-### Intercept-only hurdle model
+### Model trends for the best model
 
 ```{r}
 
-model_gdp_hurdle <- brm(
-  bf(deforested_area  ~ road,
-     hu ~ 1),
-  data = dat2,
-  family = hurdle_lognormal(),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
-  silent = 2
-)
-
-tidy(model_gdp_hurdle)
-
-hu_intercept <- tidy(model_gdp_hurdle) |> 
-  filter(term == "hu_(Intercept)") |> 
-  pull(estimate)
-
-# Logit scale intercept
-hu_intercept
-
-
-# Transformed to a probability/proportion
-plogis(hu_intercept)
-
-
-# Exponential
-pp_check(model_gdp_hurdle)
-
-# Logged
-pred <- posterior_predict(model_gdp_hurdle)
-bayesplot::ppc_dens_overlay(y = log1p(dat2$deforested_area), 
-                            yrep = log1p(pred[1:10,]))
-
-
+visreg::visreg(z3, xvar = c("slope", "road", "buildings", "flii_2016"), 
+               trans = exp, 
+               scale = "response") 
 ```
 
-We can make a histogram of predicted draws from the model
-
-```{r}
-pred_gdp_hurdle <- model_gdp_hurdle |> 
-  predicted_draws(newdata = tibble(road = 1000)) |>
-  mutate(is_zero = .prediction == 0,
-         .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
-
-ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
-  geom_histogram(aes(fill = is_zero), binwidth = 2500, 
-                 boundary = 0, color = "white") +
-  geom_vline(xintercept = 0) + 
-  scale_x_continuous(labels = (scale_cut = cut_short_scale())) +
-  scale_fill_manual(values = c(clrs[4], clrs[1]), 
-                    guide = guide_legend(reverse = TRUE)) +
-  labs(x = "Deforestation", y = "Count", fill = "Is zero?",
-       title = "Predicted deforestation per road Km from hurdle model") +
-  coord_cartesian(xlim = c(-2500, 75000)) +
-  theme_nice() +
-  theme(legend.position = "bottom")
-
-
-
-```
-
-### Hurdle model with additional terms
-
-```{r}
-model_def_hurdle_pop <- brm(
-  bf(deforested_area  ~ road,
-     hu ~ population_2026),
-  data = dat2,
-  family = hurdle_lognormal(),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
-  silent = 2
-)
-
-tidy(model_def_hurdle_pop)
-
-hurdle_intercept <- tidy(model_def_hurdle_pop) |> 
-  filter(term == "hu_(Intercept)") |> 
-  pull(estimate)
-
-hurdle_lifeexp <- tidy(model_def_hurdle_pop) |> 
-  filter(term == "hu_population_2026") |> 
-  pull(estimate)
-
-plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
-
-
-```
-A one km increase in road distance thus decreases the probability of seeing a 0 in population by 0.6 percentage, on average.
-
-
-```{r}
-conditional_effects(model_def_hurdle_pop)
-conditional_effects(model_def_hurdle_pop, dpar = "hu")
-```
 
 
 ## Package Citation

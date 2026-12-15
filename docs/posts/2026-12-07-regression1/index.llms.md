@@ -1179,7 +1179,7 @@ BibTeX citation:
 @online{j._lizcano2026,
   author = {J. Lizcano, Diego},
   title = {Regression Analysis},
-  date = {2026-12-07},
+  date = {2026-12-06},
   url = {https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/},
   langid = {en}
 }
@@ -1187,4 +1187,4 @@ BibTeX citation:
 
 For attribution, please cite this work as:
 
-J. Lizcano, Diego. 2026. “Regression Analysis.” December 7. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/>.
+J. Lizcano, Diego. 2026. “Regression Analysis.” December 6. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/>.
