@@ -37,6 +37,9 @@ library(sjPlot) # statistical models tools
 library(modelsummary) # extracts parameter estimates and confidence intervals
 library(easystats)
 
+library(glmmTMB) 
+library(DHARMa)
+
 library(dplyr) # dataframes plyr
 library(tidyverse) # Easily Install and Load the 'Tidyverse'
 
@@ -146,6 +149,8 @@ Lets remove roughness and deforestation_percent
 
 ## Distribution of deforestation area by mining on 100 ha hexagons
 
+Lets find the best statistical distribution to describe the data.
+
 Code
 
 ``` downlit
@@ -178,14 +183,7 @@ plot_dist_unlogged <- regre_table |>
   theme_nice() +
   theme(legend.position = "bottom")
 
-plot_dist_unlogged
-```
 
-[![](index_files/figure-html/unnamed-chunk-3-1.png)](index_files/figure-html/unnamed-chunk-3-1.png)
-
-Code
-
-``` downlit
 
 
 plot_dist_logged <- regre_table |>
@@ -210,20 +208,26 @@ plot_dist_logged <- regre_table |>
   theme_nice() +
   theme(legend.position = "bottom")
 
+# Stack in two rows by patchwork a/b
+plot_dist_unlogged
+```
 
+[![](index_files/figure-html/unnamed-chunk-3-1.png)](index_files/figure-html/unnamed-chunk-3-1.png)
+
+Code
+
+``` downlit
 plot_dist_logged
 ```
 
 [![](index_files/figure-html/unnamed-chunk-3-2.png)](index_files/figure-html/unnamed-chunk-3-2.png)
 
-The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model… Lets test for it:
+The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model… Lets test for each distribution on the continuous subset of deforested area.
 
 Code
 
 ``` downlit
-library(dplyr)
-library(glmmTMB)
-library(DHARMa)
+
 
 dat <- regre_table %>%
   mutate(
@@ -251,11 +255,37 @@ m_lognorm <- lm(
 )
 
 
+# --- 2. Zero-Inflated Beta on proportion in [0, 1) ---
+# Beta only works on continuous data from 0 to 1 (proportion of deforestation)
+# glmmTMB beta_family() handles exact 0s when ziformula is specified
+m_zib <- glmmTMB(
+  prop_defor ~ buildings + road + slope,
+  ziformula = ~ 1, #elevation + market,
+  data      = dat_cc, # subset(dat_cc, deforested_area > 0),
+  family    = beta_family(link = "logit")
+)
+
+# summary(m_zib)
 # summary(m_gamma)
+
+AIC(m_lognorm, m_gamma, m_zib)
+#>           df       AIC
+#> m_lognorm  5  690.8678
+#> m_gamma    5 4187.5463
+#> m_zib      6  308.9967
+```
+
+### Gamma
+
+Code
+
+``` downlit
 plot(simulateResiduals(m_gamma))
 ```
 
-[![](index_files/figure-html/unnamed-chunk-4-1.png)](index_files/figure-html/unnamed-chunk-4-1.png)
+[![](index_files/figure-html/unnamed-chunk-5-1.png)](index_files/figure-html/unnamed-chunk-5-1.png)
+
+### Log-normal
 
 Code
 
@@ -263,41 +293,25 @@ Code
 plot(simulateResiduals(m_lognorm))
 ```
 
-[![](index_files/figure-html/unnamed-chunk-4-2.png)](index_files/figure-html/unnamed-chunk-4-2.png)
+[![](index_files/figure-html/unnamed-chunk-6-1.png)](index_files/figure-html/unnamed-chunk-6-1.png)
+
+### Zero-Inflated Beta
 
 Code
 
 ``` downlit
-
-# --- 2. Zero-Inflated Beta on proportion in [0, 1) ---
-# glmmTMB beta_family() handles exact 0s when ziformula is specified
-m_zib <- glmmTMB(
-  prop_defor ~ buildings + road + slope,
-  ziformula = ~ buildings + road + slope,
-  data      = dat_cc, # subset(dat_cc, deforested_area > 0),
-  family    = beta_family(link = "logit")
-)
-
-# summary(m_zib)
 plot(simulateResiduals(m_zib))
 ```
 
-[![](index_files/figure-html/unnamed-chunk-4-3.png)](index_files/figure-html/unnamed-chunk-4-3.png)
+[![](index_files/figure-html/unnamed-chunk-7-1.png)](index_files/figure-html/unnamed-chunk-7-1.png)
 
-Code
+Notice Zero-Inflated Beta was fitted on the whole data set and uses as zero inflated constant (~1). All distributions were fitted using: buildings + slope + road as covariates.
 
-``` downlit
+> **TIP:**
+>
+> The best distribution fit for deforested area is Gamma distribution
 
-AIC(m_lognorm, m_gamma, m_zib)
-#>           df       AIC
-#> m_lognorm  5  690.8678
-#> m_gamma    5 4187.5463
-#> m_zib      9  278.2049
-```
-
-> The best fit for deforested area distribution are Zero-Inflated and Beta distribution
-
-## Which model predicts Deforestation area the best?
+## Which covariate predicts Deforestation area the best?
 
 Information-theoretic approaches provide methods for model selection and multi-model inference that differ quite a bit from more traditional methods based on null hypothesis testing (e.g., Anderson, 2008; Burnham & Anderson, 2002). These methods can also be used in the meta-analytic context when model fitting is based on likelihood methods.
 
@@ -505,9 +519,11 @@ summary(MuMIn::model.avg(res))
 plot(res)
 ```
 
-[![](index_files/figure-html/unnamed-chunk-5-1.png)](index_files/figure-html/unnamed-chunk-5-1.png)
+[![](index_files/figure-html/unnamed-chunk-8-1.png)](index_files/figure-html/unnamed-chunk-8-1.png)
 
-The graph shows the number of times the covariable was selected in each of the 32768 models
+The graph shows the number of times the covariate was selected in each of the 32768 models.
+
+At the end the most selected covariates were: Slope, roads, and buildings. Contrary to the expected distance to river 1 and distance to river 2 were not good predictors of deforestation area.
 
 ### Now we refit best model
 
@@ -543,9 +559,9 @@ modelplot(z1, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-[![](index_files/figure-html/unnamed-chunk-6-1.png)](index_files/figure-html/unnamed-chunk-6-1.png)
+[![](index_files/figure-html/unnamed-chunk-9-1.png)](index_files/figure-html/unnamed-chunk-9-1.png)
 
-## A GLM global model with best performing covariates
+### A GLM global model including more good performing covariates
 
 Code
 
@@ -568,7 +584,7 @@ modelplot(global, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-[![](index_files/figure-html/unnamed-chunk-9-1.png)](index_files/figure-html/unnamed-chunk-9-1.png)
+[![](index_files/figure-html/unnamed-chunk-12-1.png)](index_files/figure-html/unnamed-chunk-12-1.png)
 
 Code
 
@@ -590,9 +606,9 @@ sjPlot::tab_model((global))
 |  Observations   |       170       |                      |             |
 |  R² Nagelkerke  |      0.185      |                      |             |
 
-## Lets try a stepwise model selection by AIC
+### Lets try a stepwise model selection by AIC
 
-Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a stepwise search strategy to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
+Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a *stepwise search strategy* to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
 
 Code
 
@@ -856,7 +872,7 @@ out4 <- check_model(z3)
 plot_model(z3, vline.color = "green", type = "std")
 ```
 
-[![](index_files/figure-html/unnamed-chunk-12-1.png)](index_files/figure-html/unnamed-chunk-12-1.png)
+[![](index_files/figure-html/unnamed-chunk-15-1.png)](index_files/figure-html/unnamed-chunk-15-1.png)
 
 ## Which model is be the best?
 
@@ -888,9 +904,20 @@ Code
 plot(result)
 ```
 
-[![](index_files/figure-html/unnamed-chunk-13-2.png)](index_files/figure-html/unnamed-chunk-13-2.png)
+[![](index_files/figure-html/unnamed-chunk-16-2.png)](index_files/figure-html/unnamed-chunk-16-2.png)
 
-> The best performing model is z3 = deforested_area ~ buildings + road + slope + flii_2016, family = Gamma(link = “log”)
+> 
+
+> **TIP:**
+>
+> It was: z3 = deforested_area ~ buildings + road + slope + flii_2016, family = Gamma(link = “log”)
+
+With the model algebra equation:
+
+$$\begin{aligned}
+\text{Deforested Area}_i &\sim \text{Gamma}(\mu_i, \phi) \\
+\log(\mu_i) &= \beta_0 + \beta_1 \text{Buildings}_i + \beta_2 \text{Road}_i + \beta_3 \text{Slope}_i + \beta_4 \text{FLII}_{2016, i}
+\end{aligned}$$
 
 ### Model trends for the best model
 
@@ -904,15 +931,17 @@ visreg::visreg(z3,
 )
 ```
 
-[![](index_files/figure-html/unnamed-chunk-14-1.png)](index_files/figure-html/unnamed-chunk-14-1.png)
+[![](index_files/figure-html/unnamed-chunk-17-1.png)](index_files/figure-html/unnamed-chunk-17-1.png)
 
-[![](index_files/figure-html/unnamed-chunk-14-2.png)](index_files/figure-html/unnamed-chunk-14-2.png)
+[![](index_files/figure-html/unnamed-chunk-17-2.png)](index_files/figure-html/unnamed-chunk-17-2.png)
 
-[![](index_files/figure-html/unnamed-chunk-14-3.png)](index_files/figure-html/unnamed-chunk-14-3.png)
+[![](index_files/figure-html/unnamed-chunk-17-3.png)](index_files/figure-html/unnamed-chunk-17-3.png)
 
-[![](index_files/figure-html/unnamed-chunk-14-4.png)](index_files/figure-html/unnamed-chunk-14-4.png)
+[![](index_files/figure-html/unnamed-chunk-17-4.png)](index_files/figure-html/unnamed-chunk-17-4.png)
 
 ## Logistic part
+
+Lets try a similar approach for the logistic part of the model. In this case we want to find the best predictors for presence absence of deforestation.
 
 Code
 
@@ -1125,7 +1154,7 @@ summary(MuMIn::model.avg(z4))
 plot(z4)
 ```
 
-[![](index_files/figure-html/unnamed-chunk-15-1.png)](index_files/figure-html/unnamed-chunk-15-1.png)
+[![](index_files/figure-html/unnamed-chunk-18-1.png)](index_files/figure-html/unnamed-chunk-18-1.png)
 
 Code
 
@@ -1161,7 +1190,9 @@ modelplot(z5, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-[![](index_files/figure-html/unnamed-chunk-15-2.png)](index_files/figure-html/unnamed-chunk-15-2.png)
+[![](index_files/figure-html/unnamed-chunk-18-2.png)](index_files/figure-html/unnamed-chunk-18-2.png)
+
+Elevation and distance to markets were the best predictors for the logistic part (presence-absence of deforestation).
 
 ## Package Citation
 
@@ -1239,7 +1270,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-15
+    #>  date     2026-12-16
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -1432,7 +1463,7 @@ BibTeX citation:
 ``` quarto-appendix-bibtex
 @online{j._lizcano2026,
   author = {J. Lizcano, Diego},
-  title = {Regression Analysis},
+  title = {Finding the Best Predictors},
   date = {2026-12-06},
   url = {https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/},
   langid = {en}
@@ -1441,4 +1472,4 @@ BibTeX citation:
 
 For attribution, please cite this work as:
 
-J. Lizcano, Diego. 2026. “Regression Analysis.” December 6. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/>.
+J. Lizcano, Diego. 2026. “Finding the Best Predictors.” December 6. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/>.

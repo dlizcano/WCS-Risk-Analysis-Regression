@@ -23,6 +23,7 @@ library(tidybayes)       # Manipulate Stan objects in a tidy way
 library(broom)           # Convert model objects to data frames
 library(broom.mixed)     # Convert brms model objects to data frames
 library(scales)          # For formatting numbers with commas, percents, and dollars
+library(bayesplot)
 library(patchwork)       # For combining plots
 library(ggh4x)           # For nested facets in ggplot
 library(ggtext)          # Use markdown and HTML in ggplot text
@@ -102,9 +103,23 @@ How the Two Parts Work:
 
 [![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
+> **TIP:**
+>
+> Here we develop a Bayesian hurdle regression model of the type Gamma with 3 chains and 20 thousand iterations using the R package `brm`.
+
 ### Intercept-only hurdle model
 
+Let’s use the covariates we found to be the best predictors in the previous step.
+
 hurdle_gamma(link = “log”, link_hu = “logit”)
+
+The model algebra:
+
+$$\begin{aligned}
+y_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
+\log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{road}_i + \beta_3 \text{slope}_i + \beta_4 \text{flii\_2016}_i \\
+\text{logit}(\pi_i) &= \gamma_0
+\end{aligned}$$
 
 Code
 
@@ -114,22 +129,21 @@ model_gdp_hurdle <- brm(
   bf(deforested_area  ~ buildings + road + slope + flii_2016,
      hu ~ 1),
   data = regre_table,
-  family = hurdle_lognormal(), #hurdle_gamma(link = "log", link_hu = "logit"), #
+  family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
 tidy(model_gdp_hurdle)
-#> # A tibble: 7 × 8
-#>   effect   component group    term         estimate std.error conf.low conf.high
-#>   <chr>    <chr>     <chr>    <chr>           <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed    cond      <NA>     (Intercept)   1.04e+1  1.06      8.31e+0 12.4     
-#> 2 fixed    cond      <NA>     hu_(Interce…  1.22e+0  0.0865    1.05e+0  1.38    
-#> 3 fixed    cond      <NA>     buildings    -3.80e-3  0.0108   -2.50e-2  0.0169  
-#> 4 fixed    cond      <NA>     road          1.20e-4  0.000302 -5.06e-4  0.000700
-#> 5 fixed    cond      <NA>     slope        -2.08e-1  0.0748   -3.50e-1 -0.0627  
-#> 6 fixed    cond      <NA>     flii_2016     1.11e-1  0.150    -1.83e-1  0.401   
-#> 7 ran_pars cond      Residual sd__Observa…  1.83e+0  0.101     1.64e+0  2.04
+#> # A tibble: 6 × 8
+#>   effect component group term            estimate std.error   conf.low conf.high
+#>   <chr>  <chr>     <lgl> <chr>              <dbl>     <dbl>      <dbl>     <dbl>
+#> 1 fixed  cond      NA    (Intercept)    10.6       3.98      2.79      19.0     
+#> 2 fixed  cond      NA    hu_(Intercept) -0.773     1.36     -1.94       1.35    
+#> 3 fixed  cond      NA    buildings      -0.0341    0.0162   -0.0538    -0.00282 
+#> 4 fixed  cond      NA    road            0.000542  0.000304 -0.0000973  0.000982
+#> 5 fixed  cond      NA    slope          -0.261     0.110    -0.383     -0.0486  
+#> 6 fixed  cond      NA    flii_2016      -0.536     0.427    -1.12       0.0346
 
 hu_intercept <- tidy(model_gdp_hurdle) |> 
   filter(term == "hu_(Intercept)") |> 
@@ -138,32 +152,44 @@ hu_intercept <- tidy(model_gdp_hurdle) |>
 # Logit scale intercept
 hu_intercept
 #> b_hu_Intercept 
-#>       1.216305
+#>     -0.7726098
 
 
 # Transformed to a probability/proportion
 plogis(hu_intercept)
 #> b_hu_Intercept 
-#>      0.7714127
+#>      0.3159148
 
 
 # Exponential
-pp_check(model_gdp_hurdle)
+# pp_check(model_gdp_hurdle)
+
+# Logged
+pred <- posterior_predict(model_gdp_hurdle)
+
+# sjPlot::tab_model((pred))
+
+# bayesplot::ppc_dens_overlay(y = log1p(regre_table$deforested_area), 
+#                             yrep = log1p(pred[1:10,]))
+
+
+# Extract posterior draws as an array/matrix
+draws <- as.matrix(model_gdp_hurdle)
+
+# Plot sorted intervals for all random intercepts
+mcmc_intervals(
+    draws,
+    regex_pars = c("buildings", "road", "slope", "flii_2016"),
+    prob = 0.5,        # Inner thick interval (50%)
+    prob_outer = 0.95, # Outer thin interval (95%)
+    point_est = "median"
+) +
+    geom_vline(xintercept = 0, linetype = "dashed")
 ```
 
 [![](index_files/figure-html/unnamed-chunk-1-1.png)](index_files/figure-html/unnamed-chunk-1-1.png)
 
-Code
-
-``` downlit
-
-# Logged
-pred <- posterior_predict(model_gdp_hurdle)
-bayesplot::ppc_dens_overlay(y = log1p(regre_table$deforested_area), 
-                            yrep = log1p(pred[1:10,]))
-```
-
-[![](index_files/figure-html/unnamed-chunk-1-2.png)](index_files/figure-html/unnamed-chunk-1-2.png)
+Buildings, slope and flii_2016 are important.
 
 We can make a histogram of predicted draws from the model
 
@@ -171,19 +197,19 @@ Code
 
 ``` downlit
 pred_gdp_hurdle <- model_gdp_hurdle |> 
-  predicted_draws(newdata = tibble(road = 1000, slope= 10, flii_2016=9, buildings=10)) |>
+  predicted_draws(newdata = tibble(road = 1000, slope= 3, flii_2016=9, buildings=10)) |>
   mutate(is_zero = .prediction == 0,
          .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
 
 ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
-  geom_histogram(aes(fill = is_zero), binwidth = 2500, 
+  geom_histogram(aes(fill = is_zero), binwidth = 3000, 
                  boundary = 0, color = "white") +
   geom_vline(xintercept = 0) + 
   scale_x_continuous(labels = (scale_cut = cut_short_scale())) +
   scale_fill_manual(values = c(clrs[4], clrs[1]), 
                     guide = guide_legend(reverse = TRUE)) +
   labs(x = "Deforestation", y = "Count", fill = "Is zero?",
-       title = "Predicted deforestation per distance to roads") +
+       title = "Predicted deforestation") +
   coord_cartesian(xlim = c(-2500, 75000)) +
   theme_nice() +
   theme(legend.position = "bottom")
@@ -193,29 +219,39 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
+For this step we removed road since it was not important at the previous step.
+
+The model algebra:
+
+$$\begin{aligned}
+\text{deforested\_area}_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\[6pt]
+\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
+\log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
+\end{aligned}$$
+
 Code
 
 ``` downlit
 model_def_hurdle_BuildSlope <- brm(
-  bf(deforested_area  ~ buildings + slope,
+  bf(deforested_area  ~ buildings + slope + flii_2016,
      hu ~ elevation + market),
   data = regre_table,
-  family = hurdle_lognormal(),#hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
+  family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
 tidy(model_def_hurdle_BuildSlope)
 #> # A tibble: 7 × 8
-#>   effect   component group    term         estimate std.error conf.low conf.high
-#>   <chr>    <chr>     <chr>    <chr>           <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed    cond      <NA>     (Intercept)   1.12e+1 0.330      1.05e+1   1.18e+1
-#> 2 fixed    cond      <NA>     hu_(Interce… -2.27e+0 0.456     -3.18e+0  -1.40e+0
-#> 3 fixed    cond      <NA>     buildings    -6.29e-3 0.0103    -2.62e-2   1.29e-2
-#> 4 fixed    cond      <NA>     slope        -1.65e-1 0.0654    -2.91e-1  -3.81e-2
-#> 5 fixed    cond      <NA>     hu_elevation  8.12e-3 0.00105    6.16e-3   1.02e-2
-#> 6 fixed    cond      <NA>     hu_market    -9.01e-5 0.0000195 -1.29e-4  -5.18e-5
-#> 7 ran_pars cond      Residual sd__Observa…  1.82e+0 0.104      1.64e+0   2.04e+0
+#>   effect component group term             estimate std.error  conf.low conf.high
+#>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
+#> 1 fixed  cond      NA    (Intercept)    12.8       0.757     11.3        1.43e+1
+#> 2 fixed  cond      NA    hu_(Intercept) -2.27      0.461     -3.22      -1.41e+0
+#> 3 fixed  cond      NA    buildings      -0.0164    0.00742   -0.0300    -1.13e-3
+#> 4 fixed  cond      NA    slope          -0.113     0.0574    -0.223     -3.11e-3
+#> 5 fixed  cond      NA    flii_2016      -0.109     0.112     -0.323      1.15e-1
+#> 6 fixed  cond      NA    hu_elevation    0.00810   0.00109    0.00604    1.03e-2
+#> 7 fixed  cond      NA    hu_market      -0.0000896 0.0000204 -0.000131  -5.10e-5
 
 hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_(Intercept)") |> 
@@ -227,15 +263,33 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
 
 plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
 #> b_hu_Intercept 
-#>   0.0006894222
+#>   0.0006914518
+
+
+# Extract posterior draws as an array/matrix
+draws2 <- as.matrix(model_def_hurdle_BuildSlope)
+
+# Plot sorted intervals for all random intercepts
+mcmc_intervals(
+    draws2,
+    regex_pars = c("buildings",  "slope", "flii_2016"),
+    prob = 0.5,        # Inner thick interval (50%)
+    prob_outer = 0.95, # Outer thin interval (95%)
+    point_est = "median"
+) +
+    geom_vline(xintercept = 0, linetype = "dashed")
 ```
 
-A one km increase in road distance thus decreases the probability of seeing a 0 in slope by 0.6 percentage, on average.
+[![](index_files/figure-html/unnamed-chunk-3-1.png)](index_files/figure-html/unnamed-chunk-3-1.png)
+
+Slope and number of buildings are the most important for the intensity of deforestation and elevation and distance to market are important for a positive (1-0) deforestation.
+
+#### Display conditional effects
 
 Code
 
 ``` downlit
-conditional_effects(model_def_hurdle_BuildSlope)
+conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
 ```
 
 [![](index_files/figure-html/unnamed-chunk-4-1.png)](index_files/figure-html/unnamed-chunk-4-1.png)
@@ -244,13 +298,13 @@ conditional_effects(model_def_hurdle_BuildSlope)
 
 [![](index_files/figure-html/unnamed-chunk-4-3.png)](index_files/figure-html/unnamed-chunk-4-3.png)
 
-[![](index_files/figure-html/unnamed-chunk-4-4.png)](index_files/figure-html/unnamed-chunk-4-4.png)
-
 Code
 
 ``` downlit
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
+
+[![](index_files/figure-html/unnamed-chunk-4-4.png)](index_files/figure-html/unnamed-chunk-4-4.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-5.png)](index_files/figure-html/unnamed-chunk-4-5.png)
 
@@ -285,7 +339,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-15
+    #>  date     2026-12-16
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -294,7 +348,7 @@ Session info
     #>    abind            1.4-8      2024-09-12 [1] CRAN (R 4.6.0)
     #>    arrayhelpers     1.1-2      2026-07-24 [1] CRAN (R 4.6.2)
     #>    backports        1.5.1      2026-04-03 [1] CRAN (R 4.6.0)
-    #>    bayesplot        1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
+    #>    bayesplot      * 1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
     #>    bridgesampling   1.2-1      2025-11-19 [1] CRAN (R 4.6.2)
     #>    brms           * 2.24.0     2026-12-01 [1] CRAN (R 4.6.2)
     #>    Brobdingnag      1.3-1      2026-09-12 [1] CRAN (R 4.6.2)

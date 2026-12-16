@@ -50,6 +50,7 @@ library(tidybayes)       # Manipulate Stan objects in a tidy way
 library(broom)           # Convert model objects to data frames
 library(broom.mixed)     # Convert brms model objects to data frames
 library(scales)          # For formatting numbers with commas, percents, and dollars
+library(bayesplot)
 library(patchwork)       # For combining plots
 library(ggh4x)           # For nested facets in ggplot
 library(ggtext)          # Use markdown and HTML in ggplot text
@@ -133,10 +134,27 @@ How the Two Parts Work:
 
 ![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
+::: {.callout-tip appearance="important"}
+Here we develop a Bayesian hurdle regression model of the type Gamma with 3 chains and 20 thousand iterations using the R package `brm`. 
+:::
 
 ### Intercept-only hurdle model
 
+Let's use the covariates we found to be the best predictors in the previous step.
+
 hurdle_gamma(link = "log", link_hu = "logit")
+
+The model algebra: 
+
+$$
+\begin{aligned}
+y_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
+\log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{road}_i + \beta_3 \text{slope}_i + \beta_4 \text{flii\_2016}_i \\
+\text{logit}(\pi_i) &= \gamma_0
+\end{aligned}
+$$
+
+
 
 ```{r}
 
@@ -144,7 +162,7 @@ model_gdp_hurdle <- brm(
   bf(deforested_area  ~ buildings + road + slope + flii_2016,
      hu ~ 1),
   data = regre_table,
-  family = hurdle_lognormal(), #hurdle_gamma(link = "log", link_hu = "logit"), #
+  family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
@@ -164,33 +182,52 @@ plogis(hu_intercept)
 
 
 # Exponential
-pp_check(model_gdp_hurdle)
+# pp_check(model_gdp_hurdle)
 
 # Logged
 pred <- posterior_predict(model_gdp_hurdle)
-bayesplot::ppc_dens_overlay(y = log1p(regre_table$deforested_area), 
-                            yrep = log1p(pred[1:10,]))
+
+# sjPlot::tab_model((pred))
+
+# bayesplot::ppc_dens_overlay(y = log1p(regre_table$deforested_area), 
+#                             yrep = log1p(pred[1:10,]))
+
+
+# Extract posterior draws as an array/matrix
+draws <- as.matrix(model_gdp_hurdle)
+
+# Plot sorted intervals for all random intercepts
+mcmc_intervals(
+    draws,
+    regex_pars = c("buildings", "road", "slope", "flii_2016"),
+    prob = 0.5,        # Inner thick interval (50%)
+    prob_outer = 0.95, # Outer thin interval (95%)
+    point_est = "median"
+) +
+    geom_vline(xintercept = 0, linetype = "dashed")
 
 
 ```
+Buildings, slope and flii_2016 are important.  
+
 
 We can make a histogram of predicted draws from the model
 
 ```{r}
 pred_gdp_hurdle <- model_gdp_hurdle |> 
-  predicted_draws(newdata = tibble(road = 1000, slope= 10, flii_2016=9, buildings=10)) |>
+  predicted_draws(newdata = tibble(road = 1000, slope= 3, flii_2016=9, buildings=10)) |>
   mutate(is_zero = .prediction == 0,
          .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
 
 ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
-  geom_histogram(aes(fill = is_zero), binwidth = 2500, 
+  geom_histogram(aes(fill = is_zero), binwidth = 3000, 
                  boundary = 0, color = "white") +
   geom_vline(xintercept = 0) + 
   scale_x_continuous(labels = (scale_cut = cut_short_scale())) +
   scale_fill_manual(values = c(clrs[4], clrs[1]), 
                     guide = guide_legend(reverse = TRUE)) +
   labs(x = "Deforestation", y = "Count", fill = "Is zero?",
-       title = "Predicted deforestation per distance to roads") +
+       title = "Predicted deforestation") +
   coord_cartesian(xlim = c(-2500, 75000)) +
   theme_nice() +
   theme(legend.position = "bottom")
@@ -201,12 +238,26 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
+For this step we removed road since it was not important at the previous step. 
+
+The model algebra:
+
+$$
+\begin{aligned}
+\text{deforested\_area}_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\[6pt]
+\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
+\log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
+\end{aligned}
+$$
+
+where $\text{logit}(\pi_i)$ is the formula for the probability of zero (probability of not deforesting), and  $\log(\mu_i)$ is a formula for the mean of the count response (deforested mean area). 
+
 ```{r}
 model_def_hurdle_BuildSlope <- brm(
-  bf(deforested_area  ~ buildings + slope,
+  bf(deforested_area  ~ buildings + slope + flii_2016,
      hu ~ elevation + market),
   data = regre_table,
-  family = hurdle_lognormal(),#hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
+  family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
@@ -224,12 +275,28 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
 plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
 
 
-```
+# Extract posterior draws as an array/matrix
+draws2 <- as.matrix(model_def_hurdle_BuildSlope)
 
-A one km increase in road distance thus decreases the probability of seeing a 0 in slope by 0.6 percentage, on average.
+# Plot sorted intervals for all random intercepts
+mcmc_intervals(
+    draws2,
+    regex_pars = c("buildings",  "slope", "flii_2016"),
+    prob = 0.5,        # Inner thick interval (50%)
+    prob_outer = 0.95, # Outer thin interval (95%)
+    point_est = "median"
+) +
+    geom_vline(xintercept = 0, linetype = "dashed")
+
+
+
+```
+Slope and number of buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
+
+#### Display conditional effects
 
 ```{r}
-conditional_effects(model_def_hurdle_BuildSlope)
+conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
 

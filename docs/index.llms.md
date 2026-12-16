@@ -10,7 +10,7 @@ Dec 7, 2026
 
 ![](./posts/2026-12-07-regression1/img/preview.png)
 
-##### Regression analysis
+##### Finding the best predictors
 
 Workflow from covariates table to select the best predictors for deforestation area by mining
 

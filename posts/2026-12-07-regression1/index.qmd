@@ -1,6 +1,6 @@
 ---
-title: 'Regression analysis'
-subtitle: "👨💻 Selecting best predictors"
+title: 'Finding the best predictors'
+subtitle: "👨💻 Regression analysis"
 description: "Workflow from covariates table to select the best predictors for deforestation area by mining"
 author: 
   - name: 'Diego J. Lizcano'
@@ -63,6 +63,9 @@ library(MASS) # stepAIC
 library(sjPlot) # statistical models tools
 library(modelsummary) # extracts parameter estimates and confidence intervals
 library(easystats)
+
+library(glmmTMB) 
+library(DHARMa)
 
 library(dplyr) # dataframes plyr
 library(tidyverse) # Easily Install and Load the 'Tidyverse'
@@ -162,6 +165,8 @@ Lets remove roughness and deforestation_percent
 
 ## Distribution of deforestation area by mining on 100 ha hexagons
 
+Lets find the best statistical distribution to describe the data.
+
 ```{r}
 # Use the Johnson color palette
 clrs <- MetBrewer::met.brewer("Johnson")
@@ -192,7 +197,7 @@ plot_dist_unlogged <- regre_table |>
   theme_nice() +
   theme(legend.position = "bottom")
 
-plot_dist_unlogged
+
 
 
 plot_dist_logged <- regre_table |>
@@ -217,17 +222,16 @@ plot_dist_logged <- regre_table |>
   theme_nice() +
   theme(legend.position = "bottom")
 
-
+# Stack in two rows by patchwork a/b
+plot_dist_unlogged
 plot_dist_logged
 ```
 
 The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model... 
-Lets test for it:
+Lets test for each distribution on the continuous subset of deforested area.
 
 ```{r}
-library(dplyr)
-library(glmmTMB)
-library(DHARMa)
+
 
 dat <- regre_table %>%
   mutate(
@@ -255,28 +259,51 @@ m_lognorm <- lm(
 )
 
 
-# summary(m_gamma)
-plot(simulateResiduals(m_gamma))
-plot(simulateResiduals(m_lognorm))
-
 # --- 2. Zero-Inflated Beta on proportion in [0, 1) ---
+# Beta only works on continuous data from 0 to 1 (proportion of deforestation)
 # glmmTMB beta_family() handles exact 0s when ziformula is specified
 m_zib <- glmmTMB(
   prop_defor ~ buildings + road + slope,
-  ziformula = ~ buildings + road + slope,
+  ziformula = ~ 1, #elevation + market,
   data      = dat_cc, # subset(dat_cc, deforested_area > 0),
   family    = beta_family(link = "logit")
 )
 
 # summary(m_zib)
-plot(simulateResiduals(m_zib))
+# summary(m_gamma)
 
 AIC(m_lognorm, m_gamma, m_zib)
 ```
-> The best fit for deforested area distribution are Zero-Inflated and Beta distribution
+
+### Gamma
+
+```{r}
+plot(simulateResiduals(m_gamma))
+```
+
+### Log-normal
+
+```{r}
+plot(simulateResiduals(m_lognorm))
+```
+
+###  Zero-Inflated Beta
+
+```{r}
+plot(simulateResiduals(m_zib))
+```
+Notice Zero-Inflated Beta was fitted on the whole data set and uses as zero inflated constant (~1). All distributions were fitted using: buildings + slope + road as covariates. 
 
 
-## Which model predicts Deforestation area the best?
+
+::: {.callout-tip appearance="simple"}
+The best distribution fit for deforested area is Gamma distribution 
+:::
+
+
+
+
+## Which covariate predicts Deforestation area the best?
 
 Information-theoretic approaches provide methods for model selection and multi-model inference that differ quite a bit from more traditional methods based on null hypothesis testing (e.g., Anderson, 2008; Burnham & Anderson, 2002). These methods can also be used in the meta-analytic context when model fitting is based on likelihood methods.
 
@@ -320,7 +347,11 @@ summary(MuMIn::model.avg(res))
 plot(res)
 ```
 
-The graph shows the number of times the covariable was selected in each of the 32768 models
+The graph shows the number of times the covariate was selected in each of the 32768 models.  
+
+At the end the most selected covariates were: Slope, roads, and buildings. Contrary to the expected distance to river 1 and distance to river 2 were not good predictors of deforestation area.
+
+
 
 ### Now we refit best model
 
@@ -344,8 +375,8 @@ modelplot(z1, coef_omit = "Intercept") +
 ```{r eval=FALSE, echo=FALSE}
 ### Checking best models assumptions
 
-library(see)
-library(performance)
+# library(see)
+# library(performance)
 
 # result2 <- check_normality(z)
 #
@@ -366,7 +397,6 @@ library(performance)
 
 
 
-
 ```{r eval=FALSE, echo=FALSE}
 ### Lets see the trends
 visreg::visreg(z1,
@@ -376,7 +406,7 @@ visreg::visreg(z1,
 )
 ```
 
-## A GLM global model with best performing covariates 
+### A GLM global model including more good performing covariates 
 
 ```{r}
 global <- glm(
@@ -435,9 +465,9 @@ visreg::visreg2d(z2, "slope", "flii_2016")
 ```
 
 
-## Lets try a stepwise model selection by AIC
+### Lets try a stepwise model selection by AIC
 
-Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a stepwise search strategy to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
+Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a *stepwise search strategy* to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
 
 ```{r}
 z3 <- MASS::stepAIC(full, direction = "both", k = 2)
@@ -474,9 +504,23 @@ DT::datatable(result)
 
 plot(result)
 ```
-> The best performing model is z3 = deforested_area ~ buildings + road + slope + flii_2016, 
-    family = Gamma(link = "log") 
+> 
 
+
+::: {.callout-tip appearance="simple"}
+## The best performing model
+It was: z3 = deforested_area ~ buildings + road + slope + flii_2016, 
+    family = Gamma(link = "log") 
+:::
+
+With the model algebra equation:
+
+$$
+\begin{aligned}
+\text{Deforested Area}_i &\sim \text{Gamma}(\mu_i, \phi) \\
+\log(\mu_i) &= \beta_0 + \beta_1 \text{Buildings}_i + \beta_2 \text{Road}_i + \beta_3 \text{Slope}_i + \beta_4 \text{FLII}_{2016, i}
+\end{aligned}
+$$
 
 ### Model trends for the best model
 
@@ -491,6 +535,8 @@ visreg::visreg(z3,
 
 
 ## Logistic part
+
+Lets try a similar approach for the logistic part of the model. In this case we want to find the best predictors for presence absence of deforestation.
 
 ```{r}
 logistic_table <- regre_table |> select(
@@ -536,7 +582,7 @@ modelplot(z5, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-
+Elevation and distance to markets were the best predictors for the logistic part (presence-absence of deforestation).
 
 ## Package Citation
 
