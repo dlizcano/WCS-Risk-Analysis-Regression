@@ -124,6 +124,16 @@ road <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-datapre
 #> Dimension:     XY
 #> Bounding box:  xmin: -78.1057 ymin: -1.469084 xmax: -77.3293 ymax: -0.8136345
 #> Geodetic CRS:  WGS 84
+buildings <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Buildings/Buildings_Napo.gpkg") |> st_transform(crs(Deforest))
+#> Reading layer `buildings' from data source 
+#>   `C:\github\WCS-Risk-Analysis-Regression\posts\2026-12-07-dataprep\data\2026_Buildings\Buildings_Napo.gpkg' 
+#>   using driver `GPKG'
+#> Simple feature collection with 13571 features and 25 fields
+#> Geometry type: POLYGON
+#> Dimension:     XY
+#> Bounding box:  xmin: -78.05526 ymin: -1.384314 xmax: -77.34718 ymax: -0.8916452
+#> Geodetic CRS:  WGS 84
+
 
 PA <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Protected_Areas/WDPCA_v5_-1386159677785666403.gpkg") |> st_transform(crs(Deforest))
 #> Reading layer `WDPCA_poly_Latest' from data source 
@@ -142,14 +152,17 @@ pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-
                                           
 ```
 
-We have uploaded: - Deforestation by alluvial mining.\
-- Area of interest: 4 Napo river basins.\
+We have uploaded:
+
+- Deforestation by alluvial mining.\
+- Area of interest: 4 Napo river basins plus C Sector\
 - Hexagons of 100 hectares each are our unit of analysis.\
 - Urban areas, mainly infrastructure mapped by MapBiomas.\
 - Rivers: we have single line and 2 line rivers.\
 - Populated points from Google (not very good!).\
 - Gas and Market Points. From Open Street Map.\
 - Roads from OSM.\
+- Buildings from OSM.\
 - Protected Areas by WDPCA.\
 - Population density (mean by 100^2 m).
 
@@ -163,6 +176,7 @@ Code
 # Combine several layers with different extents
 m <- mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
   mapview(road, color = "brown", alpha=0.5) + 
+  # mapview(buildings, color = "gray25", alpha=0.5) + 
   mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
   mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
   mapview(Deforest, alpha=0.5, color = "red", col.regions="red") +
@@ -235,28 +249,23 @@ Code
 ``` downlit
   
 
+####################################3
+#### Load forest map... it is huge!
 
-# Load forest map... it is huge!
-# forest_type <- rast("C:/CodigoR/CameraTrapCesar/posts/2026-01-01-wildlifeinsights-to-detections/raster/2017_coverage_lclu.tif") 
-
-# cut the huge forest map to 3K buffer
-# forest_type_cropped <- crop(forest_type, elevation_detailed)
-
-# lets remove the huge map from memory to save RAM
-# rm(forest_type)
-
-
-# per_tree_cov <- rast("C:/CodigoR/WCS-CameraTrap/raster/latlon/Veg_Cont_Fields_Yearly_250m_v61/Perc_TreeCov/MOD44B_Perc_TreeCov_2022_065.tif") |> project(crs(Deforest), threads = 5,      # Or an integer like threads = 8
-#  filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/2022_per_tree_cov.tif") 
-
-# cut the huge tree cover map to 3K buffer
+# per_tree_cov <- rast("C:/CodigoR/WCS-CameraTrap/raster/latlon/Veg_Cont_Fields_Yearly_250m_v61/Perc_TreeCov/MOD44B_Perc_TreeCov_2010_065.tif") |> project(crs(Deforest), threads = 5,      # Or an integer like threads = 8
+# filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2010_per_tree_cov/2010_per_tree_cov.tif") 
+# 
+# # cut the huge tree cover map to 3K buffer
 # per_tree_cov_cropped <- crop(per_tree_cov, elevation_detailed)
+# 
+# # save per_tree_cov_cropped SpatRaster to a GeoTIFF file
+# writeRaster(per_tree_cov_cropped, filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2010_per_tree_cov/per_tree_cov_cropped.tif", overwrite = TRUE)
+# ####################################
+# 
 
-# save per_tree_cov_cropped SpatRaster to a GeoTIFF file
-# writeRaster(per_tree_cov_cropped, filename = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/per_tree_cov_cropped.tif", overwrite = TRUE)
 
 # load per_tree_cov_cropped
-per_tree_cov_cropped <- rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2022_per_tree_cov/per_tree_cov_cropped.tif")
+per_tree_cov_cropped <- rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2010_per_tree_cov/per_tree_cov_cropped.tif")
 
 per_tree_cov_cropped[per_tree_cov_cropped >= 100] <- NA # Replace values >= 100 with NA
 
@@ -266,15 +275,15 @@ names(per_tree_cov_cropped) <- "tree_cov"
 # rm(per_tree_cov)
 
 # Forest Integrity Index
-FLII2022 <- rast("C:/CodigoR/WCS_2024/FLI/raster/FLII_final/FLII_2022.tif") |> project(crs(Deforest), threads = 6)
+FLII2016 <- rast("C:/CodigoR/WCS_2024/FLI/raster/FLII_final/FLII_2016.tif") |> project(crs(Deforest), threads = 6)
 # cut the huge FLII map to 3K buffer
-FLII2022_cropped <- crop(FLII2022, elevation_detailed)
-names(FLII2022_cropped) <- "flii_2022"
+FLII2016_cropped <- crop(FLII2016, elevation_detailed)
+names(FLII2016_cropped) <- "flii_2016"
 # lets remove the huge map from memory to save RAM
-rm(FLII2022)
+rm(FLII2016)
 
 # plot the FLII  map
-tm_shape (FLII2022_cropped) +
+tm_shape (FLII2016_cropped) +
   tm_raster (palette = "-RdYlGn",
              style = "cont"
 #             col.legend =tm_legend(
@@ -327,7 +336,7 @@ tree_cov <- terra::extract(per_tree_cov_cropped, hexagons, fun = mean, na.rm = T
 slope <- terra::extract(slope_map, hexagons, fun = mean, na.rm = TRUE)
 aspect <- terra::extract(aspect_map, hexagons, fun = mean, na.rm = TRUE)
 roughness <- terra::extract(roughness_map, hexagons, fun = mean, na.rm = TRUE)
-flii <- terra::extract(FLII2022_cropped, hexagons, fun = mean, na.rm = TRUE)
+flii <- terra::extract(FLII2016_cropped, hexagons, fun = mean, na.rm = TRUE)
 population <- terra::extract(pop_den, hexagons, fun = mean, na.rm = TRUE)
 
 ########### join in a table
@@ -338,7 +347,69 @@ df_list <- list(elev, tree_cov, slope, aspect, roughness, flii, population)
 raster_df <- reduce(df_list, left_join, by = "ID")
 ```
 
-In this case we use as covariates elevation, Forest integrity index and percentage of tree cover, Forest Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php). We plotted the maps using `tmap`.
+> **IMPORTANT:**
+>
+> Predicting mining with percent tree cover and Forest Landscape Integrity Index (FLII) means part of the “forest loss” is the outcome itself — so the there is a strong tree cover effect which is partly circular argument. Unless we use a pre-disturbance baselines (e.g. 2010–2015), this is a correlate/nowcast, not a causal explanation that must be explicitly framed.
+
+Here we use **FLII from 2016** and **percent tree cover from 2010** as covariates. Forest Landscape Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php).
+
+We used as covariates also the elevation, slope, roughness and aspect. We plotted the maps using `tmap`.
+
+## Get some data from Open Street Map (OSM)
+
+Here we download just public buildings.
+
+Code
+
+``` downlit
+library(osmdata)
+library(osmextract)
+library(sf)
+
+# 1. Define bounding box (e.g., for a city or custom sf bbox) CRS 4326 for OSM
+bb_poly <- round(st_bbox(st_transform(area, 4326)), 6)  #datos_sf_buff) #getbb("Zipaquira, Colombia")
+
+
+# 1. Create an sf polygon from your bounding box in CRS 4326 for OSM
+# bb_poly <- st_as_sfc(st_bbox(c(xmin = -77.971356, ymin = -1.322813, 
+#                                xmax = -77.628810, ymax = -0.984896), crs = 4326))
+
+# 2. Download Ecuador's multipolygons layer filtered by your bbox
+# 2. Define tag filters
+bldg_tags <- paste0(
+  "'public','civic','government','townhall','courthouse','school',",
+  "'university','college','hospital','fire_station','police','library','museum'"
+)
+amen_tags <- paste0(
+  "'townhall','courthouse','police','fire_station','post_office','library',",
+  "'community_centre','social_facility','public_building','school',",
+  "'university','college','hospital','clinic'"
+)
+
+# 3. Extract building footprints (MUST include 'geometry' in SELECT)
+public_building_polygons <- oe_get(
+  place = "Ecuador",
+  layer = "multipolygons",
+  boundary = bb_poly,
+  boundary_type = "clipsrc",
+  query = sprintf(
+    "SELECT osm_id, name, building, amenity, geometry FROM multipolygons 
+     WHERE building IN (%s) OR amenity IN (%s)",
+    bldg_tags, amen_tags
+  )
+) |> mutate(geom_source = "polygon") |> 
+     st_transform(crs(Deforest))
+#> 0...10...20...30...40...50...60...70...80...90...100 - done.
+#> Reading query `SELECT osm_id, name, building, amenity, geometry FROM multipolygons 
+#>      WHERE building IN ('public','civic','government','townhall','courthouse','school','university','college','hospital','fire_station','police','library','museum') OR amenity IN ('townhall','courthouse','police','fire_station','post_office','library','community_centre','social_facility','public_building','school','university','college','hospital','clinic')'
+#> from data source `C:\Users\usuario\AppData\Roaming\R\data\R\osmextract\geofabrik_ecuador-latest.gpkg' 
+#>   using driver `GPKG'
+#> Simple feature collection with 58 features and 4 fields
+#> Geometry type: MULTIPOLYGON
+#> Dimension:     XY
+#> Bounding box:  xmin: -77.89156 ymin: -1.275398 xmax: -77.66662 ymax: -0.984896
+#> Geodetic CRS:  WGS 84
+```
 
 ## Organize the data 🗃️
 
@@ -346,15 +417,17 @@ Using the function [`terra::extract()`](https://rspatial.github.io/terra/referen
 
 We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
 
-We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads
+We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads -
 
 Code
 
 ``` downlit
 
-# 1. Convert sf points to terra SpatVector
+# 1. Convert sf Points to terra SpatVector
 market_pts_vect <- gas_market  |> filter(amenity=="marketplace") |> vect()
 gas_pts_vect <- gas_market  |> filter(amenity=="fuel") |> vect()
+
+# Line
 road_pts_vect <- road |> vect()
 river1_pts_vect <- river1 |> st_transform(crs(elevation_detailed)) |> vect()
 river2_pts_vect <- river2 |> st_transform(crs(elevation_detailed)) |> vect()
@@ -363,11 +436,15 @@ river2_pts_vect <- river2 |> st_transform(crs(elevation_detailed)) |> vect()
 r_template_maket <- rast(ext(elevation_detailed), resolution = 100, crs = crs(elevation_detailed))
 r_template_gas <- rast(ext(gas_pts_vect), resolution = 100, crs = crs(elevation_detailed))
 r_template_urban <- rast(ext(elevation_detailed), resolution = 100, crs = crs(elevation_detailed))
+r_template_buildings <- rast(ext(elevation_detailed), resolution = 100, crs = crs(elevation_detailed))
+
 
 # 2a Create a template raster with your desired resolution (in CRS linear units)
 r_template_road <- rast(ext(road_pts_vect), resolution = 100, crs = crs(elevation_detailed))
 r_template_river1 <- rast(ext(river1_pts_vect), resolution = 100, crs = crs(elevation_detailed))
 r_template_river2 <- rast(ext(river2_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+r_template_public_b <- rast(ext(road_pts_vect), resolution = 100, crs = crs(elevation_detailed))
+
 
 
 # 3. Compute distance to nearest point (in meters by default)
@@ -387,8 +464,14 @@ river1_r_lines <- rasterize(river1_pts_vect, r_template_river1, field = 1)
 river2_r_lines <- rasterize(river2_pts_vect, r_template_river2, field = 1)
 
 # 3b Rasterize polygons (1 inside polygons, NA outside)
-r_poly_raster <- rasterize(vect(urban_area), r_template_urban, field = 1)
+r_poly_raster_urban <- rasterize(vect(urban_area), r_template_urban, field = 1)
+# r_poly_raster_building <- rasterize(vect(urban_area), r_template_urban, field = 1)
+r_poly_raster_pub_building <- rasterize(vect(public_building_polygons), r_template_buildings, field = 1)
 
+
+
+
+### LINE
 # 4. Compute distance from every cell to the nearest line cell. Use for lines
 road_dist_raster <- distance(road_r_lines) |> 
   resample(elevation_detailed, method = "bilinear") |> 
@@ -400,14 +483,19 @@ river2_dist_raster <- distance(river2_r_lines) |>
   resample(elevation_detailed, method = "bilinear") |> 
   crop(elevation_detailed)
 
+
+### POLYGONS 
 # 4a Compute distance (in map units, e.g., meters) to nearest polygon cell
-urban_dist_raster <- distance(r_poly_raster) |> 
+urban_dist_raster <- distance(r_poly_raster_urban) |> 
   resample(elevation_detailed, method = "bilinear") |> 
   crop(elevation_detailed)
 
-
+public_building_dist_raster <- distance(r_poly_raster_pub_building) |> 
+  resample(elevation_detailed, method = "bilinear") |> 
+  crop(elevation_detailed)
 
 rast_distances <- c(urban_dist_raster,
+                    public_building_dist_raster,
                     river2_dist_raster,
                     river1_dist_raster,
                     road_dist_raster,
@@ -415,7 +503,7 @@ rast_distances <- c(urban_dist_raster,
                     market_dist_raster)
 
 # add names                    
-names(rast_distances) <- c("urban","river2","river1","road","gas", "market")
+names(rast_distances) <- c("urban", "pub_building", "river2","river1","road","gas", "market")
 
 # plot the raster distance maps
 tm_shape (rast_distances) +
@@ -426,7 +514,7 @@ tm_shape (rast_distances) +
             ) + #
 
   tm_facets (ncol=3) + # ncol=2
-  tm_layout (panel.labels = c("urban","river2","river1","road","gas", "market"),
+  tm_layout (panel.labels = c("urban","pub_building", "river2","river1","road","gas", "market"),
             scale = 0.7) +
 tm_shape(hexagons) +
   tm_lines()
@@ -489,6 +577,11 @@ hexagons_final <- grid_poly %>%
   )
 
 
+################
+### Count the number of buildings on each polygon
+# Count how many smaller polygons intersect each larger polygon
+hexagons_final$buildings <- lengths(st_intersects(hexagons, buildings))
+###############
 
 
 # remove geometry and make data frame
@@ -496,7 +589,7 @@ deforestation_final <- hexagons_final |>
                        st_drop_geometry() |> 
                        as.data.frame() |> 
                        dplyr::select("ID", "total_area", "deforested_area", 
-                                     "percent_overlap", "deforestation_present")
+                                     "percent_overlap", "deforestation_present", "buildings")
 
 mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area by mining") + #, at = c(0, 1)) #burst = TRUE)
   mapview(Deforest, alpha=0.5, color = "red", col.regions="red", layer.name = "Deforestation by mining")
@@ -530,7 +623,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
 pkgs
 ```
 
-We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), elevatr v. 0.99.1 ([Hollister et al. 2025](#ref-elevatr)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), leaflet v. 2.2.3 ([Cheng et al. 2025](#ref-leaflet)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and Bivand 2023](#ref-sf2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), terra v. 1.9.34 ([Hijmans et al. 2026](#ref-terra)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), tmap v. 4.4.1 ([Tennekes 2018](#ref-tmap)).
+We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), elevatr v. 0.99.1 ([Hollister et al. 2025](#ref-elevatr)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), leaflet v. 2.2.3 ([Cheng et al. 2025](#ref-leaflet)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), osmdata v. 0.4.1 ([Mark Padgham et al. 2017](#ref-osmdata)), osmextract v. 0.6.0 ([Gilardi and Lovelace 2026](#ref-osmextract)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and Bivand 2023](#ref-sf2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), terra v. 1.9.34 ([Hijmans et al. 2026](#ref-terra)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), tmap v. 4.4.1 ([Tennekes 2018](#ref-tmap)).
 
 ## Sesion info
 
@@ -546,7 +639,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-10
+    #>  date     2026-12-15
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -613,6 +706,8 @@ Session info
     #>  maptiles            0.11.0    2025-12-12 [1] CRAN (R 4.6.1)
     #>  mapview           * 2.11.4    2025-09-08 [1] CRAN (R 4.6.1)
     #>  memoise             2.0.1     2021-11-26 [2] CRAN (R 4.6.1)
+    #>  osmdata           * 0.4.1     2026-09-01 [1] CRAN (R 4.6.2)
+    #>  osmextract        * 0.6.0     2026-04-14 [1] CRAN (R 4.6.2)
     #>  otel                0.2.0     2025-08-29 [1] CRAN (R 4.6.1)
     #>  pillar              1.11.1    2025-09-17 [1] CRAN (R 4.6.1)
     #>  pkgbuild            1.4.8     2025-05-26 [1] CRAN (R 4.6.2)
@@ -697,9 +792,13 @@ Appelhans, Tim, Florian Detsch, Christoph Reudenbach, and Stefan Woellauer. 2025
 
 Cheng, Joe, Barret Schloerke, Bhaskar Karambelkar, Yihui Xie, and Garrick Aden-Buie. 2025. *leaflet: Create Interactive Web Maps with the JavaScript “Leaflet” Library*. <https://doi.org/10.32614/CRAN.package.leaflet>.
 
+Gilardi, Andrea, and Robin Lovelace. 2026. *osmextract: Download and Import Open Street Map Data Extracts*. <https://doi.org/10.32614/CRAN.package.osmextract>.
+
 Hijmans, Robert J., Andrew Brown, and Márcia Barbosa. 2026. *terra: Spatial Data Analysis*. <https://doi.org/10.32614/CRAN.package.terra>.
 
 Hollister, Jeffrey, Tarak Shah, Jakub Nowosad, Alec L. Robitaille, Marcus W. Beck, and Mike Johnson. 2025. *elevatr: Access Elevation Data from Various APIs*. <https://doi.org/10.5281/zenodo.8335450>.
+
+Mark Padgham, Bob Rudis, Robin Lovelace, and Maëlle Salmon. 2017. “Osmdata.” *Journal of Open Source Software* 2 (14): 305. <https://doi.org/10.21105/joss.00305>.
 
 Müller, Kirill, Lorenz Walthert, and Indrajeet Patil. 2025. *styler: Non-Invasive Pretty Printing of r Code*. <https://doi.org/10.32614/CRAN.package.styler>.
 

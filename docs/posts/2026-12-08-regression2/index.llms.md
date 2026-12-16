@@ -90,8 +90,6 @@ regre_table$population_2026[is.na(regre_table$population_2026)] <- 0 # Replace N
 DT::datatable(regre_table)
 ```
 
-## Regular OLS model on an unlogged outcome
-
 ## Hurdle regression model
 
 A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
@@ -198,35 +196,38 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 Code
 
 ``` downlit
-model_def_hurdle_slope <- brm(
-  bf(deforested_area  ~ road,
-     hu ~ slope),
+model_def_hurdle_BuildSlope <- brm(
+  bf(deforested_area  ~ buildings + slope,
+     hu ~ elevation + market),
   data = regre_table,
   family = hurdle_lognormal(),#hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
-tidy(model_def_hurdle_slope)
-#> # A tibble: 5 × 8
+tidy(model_def_hurdle_BuildSlope)
+#> # A tibble: 7 × 8
 #>   effect   component group    term         estimate std.error conf.low conf.high
 #>   <chr>    <chr>     <chr>    <chr>           <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed    cond      <NA>     (Intercept)   1.05e+1  0.224     1.00e+1 10.9     
-#> 2 fixed    cond      <NA>     hu_(Interce…  3.43e-1  0.173     1.65e-3  0.675   
-#> 3 fixed    cond      <NA>     road         -9.76e-5  0.000241 -5.93e-4  0.000373
-#> 4 fixed    cond      <NA>     hu_slope      1.74e-1  0.0329    1.10e-1  0.238   
-#> 5 ran_pars cond      Residual sd__Observa…  1.85e+0  0.100     1.68e+0  2.06
+#> 1 fixed    cond      <NA>     (Intercept)   1.12e+1 0.330      1.05e+1   1.18e+1
+#> 2 fixed    cond      <NA>     hu_(Interce… -2.27e+0 0.456     -3.18e+0  -1.40e+0
+#> 3 fixed    cond      <NA>     buildings    -6.29e-3 0.0103    -2.62e-2   1.29e-2
+#> 4 fixed    cond      <NA>     slope        -1.65e-1 0.0654    -2.91e-1  -3.81e-2
+#> 5 fixed    cond      <NA>     hu_elevation  8.12e-3 0.00105    6.16e-3   1.02e-2
+#> 6 fixed    cond      <NA>     hu_market    -9.01e-5 0.0000195 -1.29e-4  -5.18e-5
+#> 7 ran_pars cond      Residual sd__Observa…  1.82e+0 0.104      1.64e+0   2.04e+0
 
-hurdle_intercept <- tidy(model_def_hurdle_slope) |> 
+hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_(Intercept)") |> 
   pull(estimate)
 
-hurdle_lifeexp <- tidy(model_def_hurdle_slope) |> 
-  filter(term == "hu_road") |> 
+hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |> 
+  filter(term == "hu_elevation") |> 
   pull(estimate)
 
 plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
-#> named numeric(0)
+#> b_hu_Intercept 
+#>   0.0006894222
 ```
 
 A one km increase in road distance thus decreases the probability of seeing a 0 in slope by 0.6 percentage, on average.
@@ -234,22 +235,30 @@ A one km increase in road distance thus decreases the probability of seeing a 0 
 Code
 
 ``` downlit
-conditional_effects(model_def_hurdle_slope)
+conditional_effects(model_def_hurdle_BuildSlope)
 ```
 
 [![](index_files/figure-html/unnamed-chunk-4-1.png)](index_files/figure-html/unnamed-chunk-4-1.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-2.png)](index_files/figure-html/unnamed-chunk-4-2.png)
 
-Code
-
-``` downlit
-conditional_effects(model_def_hurdle_slope, dpar = "hu")
-```
-
 [![](index_files/figure-html/unnamed-chunk-4-3.png)](index_files/figure-html/unnamed-chunk-4-3.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-4.png)](index_files/figure-html/unnamed-chunk-4-4.png)
+
+Code
+
+``` downlit
+conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
+```
+
+[![](index_files/figure-html/unnamed-chunk-4-5.png)](index_files/figure-html/unnamed-chunk-4-5.png)
+
+[![](index_files/figure-html/unnamed-chunk-4-6.png)](index_files/figure-html/unnamed-chunk-4-6.png)
+
+[![](index_files/figure-html/unnamed-chunk-4-7.png)](index_files/figure-html/unnamed-chunk-4-7.png)
+
+[![](index_files/figure-html/unnamed-chunk-4-8.png)](index_files/figure-html/unnamed-chunk-4-8.png)
 
 ## Package Citation
 
@@ -276,7 +285,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-12
+    #>  date     2026-12-15
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 

@@ -32,7 +32,6 @@ library(styler) # Non-Invasive Pretty Printing of R Code
 First we load some R packages
 
 ```{r packages, include=TRUE}
-
 library(grateful) # Facilitate Citation of R Packages
 library(readxl) # Read Excel Files
 library(readr) # Read CSV Files
@@ -41,27 +40,29 @@ library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
 
 # library(glue) # Functions for string interpolation
-library(pscl) # Hurdle regression modeling 
-library(corrr) # correlations 
+library(pscl) # Hurdle regression modeling
+library(corrr) # correlations
 library(corrplot) # correlations
-library(brms)            # Bayesian modeling through Stan
-library(emmeans)         # Calculate marginal effects in fancy ways
-library(tidybayes)       # Manipulate Stan objects in a tidy way
-library(broom)           # Convert model objects to data frames
-library(broom.mixed)     # Convert brms model objects to data frames
-library(scales)          # For formatting numbers with commas, percents, and dollars
-library(patchwork)       # For combining plots
-library(ggh4x)           # For nested facets in ggplot
-library(ggtext)          # Use markdown and HTML in ggplot text
-library(MetBrewer)       # Use pretty artistic colors
-# library(gapminder)       # Country-year panel data from the Gapminder project
-# library(palmerpenguins)  # Penguin data!
+library(brms) # Bayesian modeling through Stan
+library(emmeans) # Calculate marginal effects in fancy ways
+library(tidybayes) # Manipulate Stan objects in a tidy way
+library(broom) # Convert model objects to data frames
+library(broom.mixed) # Convert brms model objects to data frames
+library(scales) # For formatting numbers with commas, percents, and dollars
+library(patchwork) # For combining plots
+library(ggh4x) # For nested facets in ggplot
+library(ggtext) # Use markdown and HTML in ggplot text
+library(MetBrewer) # Use pretty artistic colors
+
+
 library(MuMIn) # multimodel inference
 library(metafor)
-eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact 
+eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact
 library(visreg) # see trend
 library(MASS) # stepAIC
 library(sjPlot) # statistical models tools
+library(modelsummary) # extracts parameter estimates and confidence intervals
+library(easystats)
 
 library(dplyr) # dataframes plyr
 library(tidyverse) # Easily Install and Load the 'Tidyverse'
@@ -70,27 +71,32 @@ library(tidyverse) # Easily Install and Load the 'Tidyverse'
 # Get the font at https://fonts.google.com/specimen/Jost
 theme_nice <- function() {
   theme_minimal(base_family = "Jost") +
-    theme(panel.grid.minor = element_blank(),
-          plot.title = element_text(family = "Jost", face = "bold"),
-          axis.title = element_text(family = "Jost Medium"),
-          strip.text = element_text(family = "Jost", face = "bold",
-                                    size = rel(1), hjust = 0),
-          strip.background = element_rect(fill = "grey80", color = NA))
+    theme(
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(family = "Jost", face = "bold"),
+      axis.title = element_text(family = "Jost Medium"),
+      strip.text = element_text(
+        family = "Jost", face = "bold",
+        size = rel(1), hjust = 0
+      ),
+      strip.background = element_rect(fill = "grey80", color = NA)
+    )
 }
 
 # Use the cmdstanr backend for Stan because it's faster and more modern than the
 # default rstan You need to install the cmdstanr package first
 # (https://mc-stan.org/cmdstanr/) and then run cmdstanr::install_cmdstan() to
 # install cmdstan on your computer.
-options(mc.cores = 6,
-        brms.backend = "cmdstanr")
+options(
+  mc.cores = 6,
+  brms.backend = "cmdstanr"
+)
 
 # Set some global Stan options
 CHAINS <- 3
 ITER <- 2000
 WARMUP <- 1000
 BAYES_SEED <- 1234
-
 ```
 
 ## Load covariate data 🛢️
@@ -100,7 +106,7 @@ BAYES_SEED <- 1234
 regre_table <- read.csv("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")
 
 
-regre_table <- regre_table |> 
+regre_table <- regre_table |>
   dplyr::rename(
     deforestation_percent = percent_overlap,
     population_2026 = ecu_pop_2026_CN_100m_R2025A_v1
@@ -111,8 +117,6 @@ regre_table$population_2026[is.na(regre_table$population_2026)] <- 0 # Replace N
 
 
 DT::datatable(regre_table)
-
-
 ```
 
 ## Find correlated covariates
@@ -133,7 +137,6 @@ correlated_pairs <- data.frame(
 )
 
 
-
 # 4. Plot the correlation matrix with hierarchical clustering
 corrplot::corrplot(
   cor_mat,
@@ -146,9 +149,6 @@ corrplot::corrplot(
   tl.srt = 45,
   diag = FALSE
 )
-
-
-
 ```
 
 
@@ -163,52 +163,62 @@ Lets remove roughness and deforestation_percent
 ## Distribution of deforestation area by mining on 100 ha hexagons
 
 ```{r}
-
 # Use the Johnson color palette
 clrs <- MetBrewer::met.brewer("Johnson")
 
-regre_table <- regre_table |> 
-# Make a logged version of deforestation
-  dplyr::mutate(log_Deforest = log1p(deforested_area)) |> 
+regre_table <- regre_table |>
+  # Make a logged version of deforestation
+  dplyr::mutate(log_Deforest = log1p(deforested_area)) |>
   dplyr::mutate(is_zero = deforested_area == 0)
 
 
-plot_dist_unlogged <- regre_table |> 
-  dplyr::mutate(deforested_area = ifelse(is_zero, -0.1, deforested_area)) |> 
+plot_dist_unlogged <- regre_table |>
+  dplyr::mutate(deforested_area = ifelse(is_zero, -0.1, deforested_area)) |>
   ggplot(aes(x = deforested_area)) +
-  geom_histogram(aes(fill = is_zero), binwidth = 5000, 
-                 boundary = 0, color = "white") +
-  geom_vline(xintercept = 0) + 
-  scale_x_continuous(labels = (scale_cut = cut_short_scale())) +
-  scale_fill_manual(values = c(clrs[4], clrs[1]), 
-                    guide = guide_legend(reverse = TRUE)) +
-  labs(x = "Deforestation area", y = "Count", fill = "Is zero?",
-       subtitle = "Exponentially shaped, with a bunch of zeros") +
+  geom_histogram(aes(fill = is_zero),
+    binwidth = 5000,
+    boundary = 0, color = "white"
+  ) +
+  geom_vline(xintercept = 0) +
+  scale_x_continuous(labels = (scale_cut <- cut_short_scale())) +
+  scale_fill_manual(
+    values = c(clrs[4], clrs[1]),
+    guide = guide_legend(reverse = TRUE)
+  ) +
+  labs(
+    x = "Deforestation area", y = "Count", fill = "Is zero?",
+    subtitle = "Exponentially shaped, with a bunch of zeros"
+  ) +
   theme_nice() +
   theme(legend.position = "bottom")
 
 plot_dist_unlogged
 
 
-plot_dist_logged <- regre_table |> 
-  mutate(log_Deforest = ifelse(is_zero, -0.1, log_Deforest)) |> 
+plot_dist_logged <- regre_table |>
+  mutate(log_Deforest = ifelse(is_zero, -0.1, log_Deforest)) |>
   ggplot(aes(x = log_Deforest)) +
-  geom_histogram(aes(fill = is_zero), binwidth = 0.5, 
-                 boundary = 0, color = "white") +
+  geom_histogram(aes(fill = is_zero),
+    binwidth = 0.5,
+    boundary = 0, color = "white"
+  ) +
   geom_vline(xintercept = 0) +
   scale_x_continuous(labels = label_math(e^.x)) +
-  scale_fill_manual(values = c(clrs[4], clrs[1]), 
-                    guide = guide_legend(reverse = TRUE)) +
-  labs(x = "Deforestation area", y = "Count", fill = "Is zero?",
-       subtitle = "Log transformed\n
+  scale_fill_manual(
+    values = c(clrs[4], clrs[1]),
+    guide = guide_legend(reverse = TRUE)
+  ) +
+  labs(
+    x = "Deforestation area", y = "Count", fill = "Is zero?",
+    subtitle = "Log transformed\n
        Normally shaped, with a bunch of zeros;\n
-       it's hard to interpret intuitively though") +
+       it's hard to interpret intuitively though"
+  ) +
   theme_nice() +
   theme(legend.position = "bottom")
 
 
 plot_dist_logged
-
 ```
 
 The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model... 
@@ -220,28 +230,28 @@ library(glmmTMB)
 library(DHARMa)
 
 dat <- regre_table %>%
-    mutate(
-        prop_defor = deforested_area / total_area,
-        defor_pos  = ifelse(deforested_area > 0, deforested_area, NA_real_)
-    )
+  mutate(
+    prop_defor = deforested_area / total_area,
+    defor_pos  = ifelse(deforested_area > 0, deforested_area, NA_real_)
+  )
 
 # Optional: inspect missing values (ecu_pop_2026_CN_100m_R2025A_v1 has NAs)
 # Use a consistent complete-case subset when comparing models with predictors:
 dat_cc <- dat %>%
-    filter(!is.na(buildings), !is.na(slope), !is.na(road), !is.na(flii_2016))
+  filter(!is.na(buildings), !is.na(slope), !is.na(road), !is.na(flii_2016))
 
 # --- 1. Positive-only (deforested_area > 0): Gamma vs. Log-normal ---
 m_gamma <- glmmTMB(
-    deforested_area ~ buildings + slope + road ,
-    data   = subset(dat_cc, deforested_area > 0),
-    family = Gamma(link = "log")
+  deforested_area ~ buildings + slope + road,
+  data   = subset(dat_cc, deforested_area > 0),
+  family = Gamma(link = "log")
 )
 
 # Log-normal via Gaussian GLM on log(deforested_area)
 # Note: to compare on the original area scale, add the Jacobian term -2 * sum(log(y))
 m_lognorm <- lm(
-    log(deforested_area) ~ buildings + slope + road ,
-    data = subset(dat_cc, deforested_area > 0)
+  log(deforested_area) ~ buildings + slope + road,
+  data = subset(dat_cc, deforested_area > 0)
 )
 
 
@@ -252,18 +262,16 @@ plot(simulateResiduals(m_lognorm))
 # --- 2. Zero-Inflated Beta on proportion in [0, 1) ---
 # glmmTMB beta_family() handles exact 0s when ziformula is specified
 m_zib <- glmmTMB(
-    prop_defor ~  buildings + road + slope  ,
-    ziformula = ~  buildings + road + slope ,
-    data      = dat_cc, #subset(dat_cc, deforested_area > 0),
-    family    = beta_family(link = "logit")
+  prop_defor ~ buildings + road + slope,
+  ziformula = ~ buildings + road + slope,
+  data      = dat_cc, # subset(dat_cc, deforested_area > 0),
+  family    = beta_family(link = "logit")
 )
 
 # summary(m_zib)
 plot(simulateResiduals(m_zib))
 
 AIC(m_lognorm, m_gamma, m_zib)
-
-
 ```
 > The best fit for deforested area distribution are Zero-Inflated and Beta distribution
 
@@ -279,32 +287,37 @@ With level = 1, we stick to models with main effects only. This implies that the
 With crit=“AICc”, we select the Akaike Information Criterion corrected by small sample size, in this case: the AICc that we would like to compute for each model and that should be used for model selection and multimodel inference.
 
 ```{r}
+dat_table <- regre_table |>
+  dplyr::select(
+    deforested_area, buildings, urban,
+    pub_building, river1, river2,
+    road, gas, market, elevation,
+    tree_cov, slope, aspect, flii_2016,
+    population_2026
+  ) |>
+  filter(deforested_area > 0) |>
+  as.data.frame()
 
-dat_table <- regre_table |> dplyr::select (deforested_area, buildings, urban, 
-                                           pub_building, river1, river2, 
-                                           road, gas, market, elevation, 
-                                           tree_cov, slope, aspect, flii_2016, 
-                                           population_2026) |> filter(deforested_area > 0) |> as.data.frame()
-
-full <- glm(deforested_area~., 
-            data= dat_table,
-            family = Gamma(link = "log"),
-            na.action = "na.fail")
+full <- glm(deforested_area ~ .,
+  data = dat_table,
+  family = Gamma(link = "log"),
+  na.action = "na.fail"
+)
 
 # Now we can fit all 32768 models and examine those models whose AICc value is no more than 2 units away from that of the best model with:
 
 
-res <- MuMIn::dredge(full, 
-              rank = "AICc", 
-              beta="none", # are standardized?
-              # extra = c("R^2"),
-              m.lim = c(1, 2))
+res <- MuMIn::dredge(full,
+  rank = "AICc",
+  beta = "none", # are standardized?
+  # extra = c("R^2"),
+  m.lim = c(1, 2)
+)
 
 # subset(res, delta <= 2, recalc.weights=FALSE)
 summary(MuMIn::model.avg(res))
 
 plot(res)
-
 ```
 
 The graph shows the number of times the covariable was selected in each of the 32768 models
@@ -312,46 +325,43 @@ The graph shows the number of times the covariable was selected in each of the 3
 ### Now we refit best model
 
 ```{r}
-
 # 8. Refit best  model
 bestmodel <- MuMIn::get.models(res, 1)[[1]]
-z1 <- glm(bestmodel, 
-         family = Gamma(link = "log"),
-                        data = dat_table)
+z1 <- glm(bestmodel,
+  family = Gamma(link = "log"),
+  data = dat_table
+)
 # Table
 sjPlot::tab_model((z1))
 
 # catepillar plot
 modelplot(z1, coef_omit = "Intercept") +
-    geom_vline(xintercept = 0, linetype = "dashed", color = "red")
+  geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
 
 
 ```{r eval=FALSE, echo=FALSE}
-
 ### Checking best models assumptions
 
 library(see)
 library(performance)
 
 # result2 <- check_normality(z)
-# 
+#
 # plot(result2, type = "density")
 # result2
-# 
+#
 # plot(result2, type = "qq")
 # plot(result2, type = "pp")
-# 
-# 
+#
+#
 # result3 <- check_heteroscedasticity(z)
 # plot(result3)
-# 
+#
 
 # out <- check_model(z)
 # plot(out, type = "discrete_both")
-
-
 ```
 
 
@@ -359,26 +369,27 @@ library(performance)
 
 ```{r eval=FALSE, echo=FALSE}
 ### Lets see the trends
-visreg ::visreg(z1, xvar = c("buildings", "slope"),
-               trans = exp, 
-               scale = "response")
+visreg::visreg(z1,
+  xvar = c("buildings", "slope"),
+  trans = exp,
+  scale = "response"
+)
 ```
 
 ## A GLM global model with best performing covariates 
 
 ```{r}
-library(modelsummary)
-library(ggplot2)
-
-global <- glm(deforested_area ~ 
-            scale(buildings) + 
-            scale(slope) + 
-            scale(flii_2016) + 
-            scale(road) +
-            scale(population_2026) ,
-            family = Gamma(link = "log"),
-            na.action = "na.fail",
-          data = dat_table)
+global <- glm(
+  deforested_area ~
+    scale(buildings) +
+    scale(slope) +
+    scale(flii_2016) +
+    scale(road) +
+    scale(population_2026),
+  family = Gamma(link = "log"),
+  na.action = "na.fail",
+  data = dat_table
+)
 
 
 # Plot sorted coefficients (omitting the intercept)
@@ -386,27 +397,28 @@ modelplot(global, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 
 sjPlot::tab_model((global))
-
 ```
 
 
 ```{r, eval=FALSE, echo=FALSE}
-
 ## Adding interactions
 
 # put in a table
-dat2 <- dat_table |> dplyr::select(buildings, 
-                                     slope, 
-                                     flii_2016, 
-                                     road, 
-                                     deforested_area, 
-                                     population_2026)
+dat2 <- dat_table |> dplyr::select(
+  buildings,
+  slope,
+  flii_2016,
+  road,
+  deforested_area,
+  population_2026
+)
 
 # 12. Include all two-way interactions
-mod2 <- glm(deforested_area ~ (.)^2, 
-         family = Gamma(link = "log"),
-         na.action = "na.fail",
-         data = dat2)
+mod2 <- glm(deforested_area ~ (.)^2,
+  family = Gamma(link = "log"),
+  na.action = "na.fail",
+  data = dat2
+)
 
 z2 <- MASS::stepAIC(mod2, upper = ~., lower = ~1, direction = "both")
 
@@ -436,10 +448,6 @@ sjPlot::tab_model((z3))
 out4 <- check_model(z3)
 # catepillar plot
 plot_model(z3, vline.color = "green", type = "std")
-
-
-
-
 ```
 
 
@@ -452,20 +460,19 @@ Using several "indicators"
 
 ```{r}
 # lm1 <- lm(deforested_area ~ tree_cov + population_2026, data = dat_table )
-# 
-# lm2 <- lm(deforested_area ~ road + elevation + tree_cov + 
+#
+# lm2 <- lm(deforested_area ~ road + elevation + tree_cov +
 #     population_2026, data = dat_table)
-# 
-# lm3 <- lm(deforested_area ~ tree_cov + urban + road + river1 + 
-#     tree_cov:road + tree_cov:river1 + urban:road + urban:river1 + 
+#
+# lm3 <- lm(deforested_area ~ tree_cov + urban + road + river1 +
+#     tree_cov:road + tree_cov:river1 + urban:road + urban:river1 +
 #     road:river1, data = dat2)
 
-result <- compare_performance(z1,  z3, global)
+result <- compare_performance(z1, z3, global)
 
 DT::datatable(result)
 
 plot(result)
-
 ```
 > The best performing model is z3 = deforested_area ~ buildings + road + slope + flii_2016, 
     family = Gamma(link = "log") 
@@ -474,10 +481,59 @@ plot(result)
 ### Model trends for the best model
 
 ```{r}
+visreg::visreg(z3,
+  xvar = c("slope", "road", "buildings", "flii_2016"),
+  trans = exp,
+  scale = "response"
+)
+```
 
-visreg::visreg(z3, xvar = c("slope", "road", "buildings", "flii_2016"), 
-               trans = exp, 
-               scale = "response") 
+
+
+## Logistic part
+
+```{r}
+logistic_table <- regre_table |> select(
+  "deforestation_present", "buildings",
+  "urban", "pub_building", "river2",
+  "river1", "road", "gas",
+  "market", "elevation", "tree_cov",
+  "slope", "aspect", "roughness",
+  "flii_2016", "population_2026"
+)
+
+logistic <- glm(deforestation_present ~ .,
+  data = logistic_table,
+  family = binomial(link = "logit"),
+  na.action = "na.fail"
+)
+
+
+z4 <- MuMIn::dredge(logistic,
+  rank = "AICc",
+  beta = "none", # are standardized?
+  # extra = c("R^2"),
+  m.lim = c(1, 2)
+)
+
+# subset(res, delta <= 2, recalc.weights=FALSE)
+summary(MuMIn::model.avg(z4))
+
+plot(z4)
+
+
+# 8. Refit best  model
+bestlogistic <- MuMIn::get.models(z4, 1)[[1]]
+z5 <- glm(bestlogistic,
+  family = binomial(link = "logit"),
+  data = logistic_table
+)
+# Table
+sjPlot::tab_model((z5))
+
+# catepillar plot
+modelplot(z5, coef_omit = "Intercept") +
+  geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
 
@@ -485,9 +541,8 @@ visreg::visreg(z3, xvar = c("slope", "road", "buildings", "flii_2016"),
 ## Package Citation
 
 ```{r citation}
-pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
+pkgs <- cite_packages(output = "paragraph", out.dir = ".") # knitr::kable(pkgs)
 pkgs
-
 ```
 
 ## Sesion info

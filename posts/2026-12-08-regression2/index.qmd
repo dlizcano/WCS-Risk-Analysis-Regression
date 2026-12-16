@@ -119,7 +119,7 @@ DT::datatable(regre_table)
 ```
 
 
-## Regular OLS model on an unlogged outcome
+
 
 ## Hurdle regression model
 
@@ -202,23 +202,23 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 ### Hurdle model with additional terms
 
 ```{r}
-model_def_hurdle_slope <- brm(
-  bf(deforested_area  ~ road,
-     hu ~ slope),
+model_def_hurdle_BuildSlope <- brm(
+  bf(deforested_area  ~ buildings + slope,
+     hu ~ elevation + market),
   data = regre_table,
   family = hurdle_lognormal(),#hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
-tidy(model_def_hurdle_slope)
+tidy(model_def_hurdle_BuildSlope)
 
-hurdle_intercept <- tidy(model_def_hurdle_slope) |> 
+hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_(Intercept)") |> 
   pull(estimate)
 
-hurdle_lifeexp <- tidy(model_def_hurdle_slope) |> 
-  filter(term == "hu_road") |> 
+hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |> 
+  filter(term == "hu_elevation") |> 
   pull(estimate)
 
 plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
@@ -229,8 +229,8 @@ plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
 A one km increase in road distance thus decreases the probability of seeing a 0 in slope by 0.6 percentage, on average.
 
 ```{r}
-conditional_effects(model_def_hurdle_slope)
-conditional_effects(model_def_hurdle_slope, dpar = "hu")
+conditional_effects(model_def_hurdle_BuildSlope)
+conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
 
 ## Package Citation

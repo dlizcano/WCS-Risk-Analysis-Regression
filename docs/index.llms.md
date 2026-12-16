@@ -22,7 +22,7 @@ Dec 6, 2026
 
 ##### Hurdle regression
 
-Workflow to predict deforestation area by mining
+Workflow to predict deforestation by mining
 
 Diego J. Lizcano
 
