@@ -215,7 +215,7 @@ mcmc_intervals(
 
 ```
 
-Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.
+Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and roads coefficients are negative but its interval includes zero, so its effects are inconclusive.
 
 We can make a histogram of predicted draws from the model
 
@@ -244,7 +244,7 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
-For this step we removed road since it was not important at the previous step.
+For this step we removed distance to roads since it was not important at the previous step. We keep flii_2016.
 
 The model algebra:
 

@@ -413,7 +413,7 @@ public_building_polygons <- oe_get(
 
 ## Organize the data 🗃️
 
-Using the function [`terra::extract()`](https://rdrr.io/pkg/terra/man/extract.html) we got the covariate value and added those to a table.
+Using the function [`terra::extract()`](https://rspatial.github.io/terra/reference/extract.html) we got the covariate value and added those to a table.
 
 We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
 
