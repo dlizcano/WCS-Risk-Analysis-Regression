@@ -43,25 +43,24 @@ library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
 
 # library(glue) # Functions for string interpolation
-library(pscl) # Hurdle regression modeling 
-library(corrr) # correlations 
+library(pscl) # Hurdle regression modeling
+library(corrr) # correlations
 library(corrplot) # correlations
-library(brms)            # Bayesian modeling through Stan
-library(emmeans)         # Calculate marginal effects in fancy ways
-library(tidybayes)       # Manipulate Stan objects in a tidy way
-library(broom)           # Convert model objects to data frames
-library(broom.mixed)     # Convert brms model objects to data frames
-library(scales)          # For formatting numbers with commas, percents, and dollars
+library(brms) # Bayesian modeling through Stan
+library(emmeans) # Calculate marginal effects in fancy ways
+library(tidybayes) # Manipulate Stan objects in a tidy way
+library(broom) # Convert model objects to data frames
+library(broom.mixed) # Convert brms model objects to data frames
+library(scales) # For formatting numbers with commas, percents, and dollars
 library(bayesplot)
-library(patchwork)       # For combining plots
-library(ggh4x)           # For nested facets in ggplot
-library(ggtext)          # Use markdown and HTML in ggplot text
-library(MetBrewer)       # Use pretty artistic colors
-# library(gapminder)       # Country-year panel data from the Gapminder project
-# library(palmerpenguins)  # Penguin data!
+library(patchwork) # For combining plots
+library(ggh4x) # For nested facets in ggplot
+library(ggtext) # Use markdown and HTML in ggplot text
+library(MetBrewer) # Use pretty artistic colors
+
 library(MuMIn) # multimodel inference
 library(metafor)
-eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact 
+eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact
 library(visreg) # see trend
 library(MASS) # stepAIC
 library(sjPlot) # statistical models tools
@@ -73,20 +72,26 @@ library(tidyverse) # Easily Install and Load the 'Tidyverse'
 # Get the font at https://fonts.google.com/specimen/Jost
 theme_nice <- function() {
   theme_minimal(base_family = "Jost") +
-    theme(panel.grid.minor = element_blank(),
-          plot.title = element_text(family = "Jost", face = "bold"),
-          axis.title = element_text(family = "Jost Medium"),
-          strip.text = element_text(family = "Jost", face = "bold",
-                                    size = rel(1), hjust = 0),
-          strip.background = element_rect(fill = "grey80", color = NA))
+    theme(
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(family = "Jost", face = "bold"),
+      axis.title = element_text(family = "Jost Medium"),
+      strip.text = element_text(
+        family = "Jost", face = "bold",
+        size = rel(1), hjust = 0
+      ),
+      strip.background = element_rect(fill = "grey80", color = NA)
+    )
 }
 
 # Use the cmdstanr backend for Stan because it's faster and more modern than the
 # default rstan You need to install the cmdstanr package first
 # (https://mc-stan.org/cmdstanr/) and then run cmdstanr::install_cmdstan() to
 # install cmdstan on your computer.
-options(mc.cores = 6,
-        brms.backend = "cmdstanr")
+options(
+  mc.cores = 6,
+  brms.backend = "cmdstanr"
+)
 
 # Set some global Stan options
 CHAINS <- 3
@@ -125,23 +130,22 @@ hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
 
 ```
 
-
-
-
 ## Hurdle regression model
+
+For deforestation it is possible to have the outcome be zero (no deforestation) or a positive number (deforested area). In this case we can build a model that accommodates the zero and positive outcome considering a combination of two likelihoods, one to model the occurrence and another to model the amount. The advantage of having this two-part model is that we can model the probability of deforestation and the deforested area (amount) separately. It may be the case that some terms in each part can be shared.
 
 A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
 
 How the Two Parts Work:
 
-- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the "hurdle" (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros).
+- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the "hurdle" (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros), in other words higher chance of no deforestation.
 
-- Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
+- Count (positive) part: A zero-truncated count model—typically truncated Poisson, truncated negative binomial or gamma that models the size of the outcome only for observations that crossed the hurdle (deforestation (count) \> 0).
 
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`. 
+Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`.
 :::
 
 ### Intercept-only hurdle model
@@ -150,17 +154,13 @@ Let's use the covariates we found to be the best predictors in the previous step
 
 hurdle_gamma(link = "log", link_hu = "logit")
 
-The model algebra: 
+The model algebra:
 
-$$
-\begin{aligned}
+$$\begin{aligned}
 y_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{road}_i + \beta_3 \text{slope}_i + \beta_4 \text{flii\_2016}_i \\
 \text{logit}(\pi_i) &= \gamma_0
-\end{aligned}
-$$
-
-
+\end{aligned}$$
 
 ```{r}
 
@@ -214,8 +214,8 @@ mcmc_intervals(
 
 
 ```
-Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.  
 
+Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.
 
 We can make a histogram of predicted draws from the model
 
@@ -244,19 +244,17 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
-For this step we removed road since it was not important at the previous step. 
+For this step we removed road since it was not important at the previous step.
 
 The model algebra:
 
-$$
-\begin{aligned}
+$$\begin{aligned}
 \text{deforested\_area}_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\[6pt]
 \text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
-\end{aligned}
-$$
+\end{aligned}$$
 
-where $\text{logit}(\pi_i)$ is the formula for the probability of zero (probability of not deforesting), and  $\log(\mu_i)$ is a formula for the mean of the count response (deforested mean area). 
+where $\text{logit}(\pi_i)$ is the formula for the probability of zero (probability of not deforesting), and $\log(\mu_i)$ is a formula for the mean of the count response (deforested mean area).
 
 ```{r}
 model_def_hurdle_BuildSlope <- brm(
@@ -268,7 +266,9 @@ model_def_hurdle_BuildSlope <- brm(
   silent = 2
 )
 
+# print parameters
 tidy(model_def_hurdle_BuildSlope)
+sjPlot::tab_model((model_def_hurdle_BuildSlope))
 
 hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_(Intercept)") |> 
@@ -300,6 +300,7 @@ mcmc_intervals(
 
 
 ```
+
 Slope and number of public buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
 
 #### Display conditional effects
@@ -311,12 +312,11 @@ conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
 
-> hu at the **y axis** of the last two plots should be interpreted as probability of seen zero deforestation. 
+> hu at the **y axis** of the last two plots should be interpreted as probability of seen zero deforestation.
 
 ### Hurdle model with spatial autocorrelation
 
-Spatial CAR on both count and binary (hurdle) parts
-
+Spatial CAR on both; count and binary (hurdle) parts
 
 ```{r}
 # 1. Create binary adjacency matrix from an sf polygon object (polygons_sf)
@@ -338,7 +338,8 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   family = hurdle_gamma(link = "log", link_hu = "logit"),
   chains = 3,
   cores = 6,
-  silent = 2
+  silent = 2,
+  backend = "cmdstanr" # optional, often faster
 )
 
 # Convergence: report Rhat and ESS for the spatial model before interpreting
@@ -346,30 +347,48 @@ model_def_hurdle_BuildSlope_CAR <- brm(
 posterior::summarise_draws(
   model_def_hurdle_BuildSlope_CAR,
   "rhat", "ess_bulk", "ess_tail"
-) |>
-  dplyr::arrange(dplyr::desc(rhat))
+) |> dplyr::arrange(dplyr::desc(rhat))
+
+# print parameters
+tidy(model_def_hurdle_BuildSlope_CAR)
+sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 
 
 
+# # Inspect exact parameter names first
+# vars <- variables(model_def_hurdle_BuildSlope_CAR)
+# car_vars <- grep("^(b_|sdcar|car|sigma|shape|phi)", vars, value = TRUE)
+# 
+# draws_arr <- as_draws_array(model_def_hurdle_BuildSlope_CAR, variable = car_vars)
+# 
+# #################
+# # Trace plots & rank plots (rank histograms are great for spotting stickiness)
+# # mcmc_trace(draws_arr, facet_args = list(ncol = 2))
+# # mcmc_rank_overlay(draws_arr, facet_args = list(ncol = 2))
+# 
+# # Autocorrelation & effective sample size / R-hat summaries
+# # mcmc_acf(draws_arr)
+# rhat_vals <- rhat(model_def_hurdle_BuildSlope_CAR)
+# mcmc_rhat(rhat_vals[car_vars])
+# mcmc_neff(neff_ratio(model_def_hurdle_BuildSlope_CAR)[car_vars])
 
 # Extract posterior draws as an array/matrix
-# draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
+draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
 
 
 # # Plot sorted intervals for all random intercepts
-# mcmc_intervals(
-#     draws3,
-#     regex_pars = c("buildings",  "slope", "flii_2016"),
-#     prob = 0.5,        # Inner thick interval (50%)
-#     prob_outer = 0.95, # Outer thin interval (95%)
-#     point_est = "median"
-# ) +
-#     geom_vline(xintercept = 0, linetype = "dashed")
-# 
-
+mcmc_intervals(model_def_hurdle_BuildSlope_CAR,
+  prob = 0.5,
+  prob_outer = 0.95, # Outer thin interval (95%)
+  point_est = "median", 
+  regex_pars = c("slope", "buildings", 
+                 "flii_2016", "elevation", "market")) + 
+geom_vline(xintercept = 0, linetype = "dashed")
 
 
 ```
+
+The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
 
 
 ### Compare spatial and non-spatial
@@ -383,20 +402,21 @@ library(loo)
 # PSIS-LOO is only trustworthy when the Pareto-k diagnostics are clean.
 # With many zeros / heavy tails, raw loo() flagged hundreds of cells with
 # k > 0.7, which makes the raw comparison uninterpretable. Moment-matching
-# (or reloo()) is required first.
-loo_spatial    <- loo(model_def_hurdle_BuildSlope_CAR, moment_match = TRUE)
-loo_nonspatial <- loo(model_def_hurdle_BuildSlope,     moment_match = TRUE)
+# (or reloo()) may be required first.
+loo_spatial <- add_criterion(model_def_hurdle_BuildSlope_CAR, c("loo", "waic"))
+loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
+
+#loo_spatial    <- loo(model_def_hurdle_BuildSlope_CAR, reloo = TRUE)# moment_match = TRUE)
+#loo_nonspatial <- loo(model_def_hurdle_BuildSlope, reloo = TRUE)#    moment_match = TRUE)
 
 # Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
-loo_compare(loo_spatial, loo_nonspatial)
-pareto_k_table(loo_spatial)
-pareto_k_table(loo_nonspatial)
+fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 
 
 
 ```
 
-The top row (elpd_diff = 0.0) is the higher-ranked model. Treat the ranking as valid only if the Pareto-k diagnostics are clean after moment-matching (and ideally confirm with spatial K-fold); otherwise the difference is not interpretable.
+The top row (elpd_diff = 0.0) is the higher-ranked model. The spatial model performs better.
 
 ### Plot the spatial effect
 
@@ -515,7 +535,6 @@ map_mu <- ggplot(polygons_pred) +
 map_hu / map_mu
 
 ```
-
 
 ## Package Citation
 

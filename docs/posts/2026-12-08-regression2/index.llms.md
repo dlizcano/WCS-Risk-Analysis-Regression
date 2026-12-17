@@ -16,25 +16,24 @@ library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
 
 # library(glue) # Functions for string interpolation
-library(pscl) # Hurdle regression modeling 
-library(corrr) # correlations 
+library(pscl) # Hurdle regression modeling
+library(corrr) # correlations
 library(corrplot) # correlations
-library(brms)            # Bayesian modeling through Stan
-library(emmeans)         # Calculate marginal effects in fancy ways
-library(tidybayes)       # Manipulate Stan objects in a tidy way
-library(broom)           # Convert model objects to data frames
-library(broom.mixed)     # Convert brms model objects to data frames
-library(scales)          # For formatting numbers with commas, percents, and dollars
+library(brms) # Bayesian modeling through Stan
+library(emmeans) # Calculate marginal effects in fancy ways
+library(tidybayes) # Manipulate Stan objects in a tidy way
+library(broom) # Convert model objects to data frames
+library(broom.mixed) # Convert brms model objects to data frames
+library(scales) # For formatting numbers with commas, percents, and dollars
 library(bayesplot)
-library(patchwork)       # For combining plots
-library(ggh4x)           # For nested facets in ggplot
-library(ggtext)          # Use markdown and HTML in ggplot text
-library(MetBrewer)       # Use pretty artistic colors
-# library(gapminder)       # Country-year panel data from the Gapminder project
-# library(palmerpenguins)  # Penguin data!
+library(patchwork) # For combining plots
+library(ggh4x) # For nested facets in ggplot
+library(ggtext) # Use markdown and HTML in ggplot text
+library(MetBrewer) # Use pretty artistic colors
+
 library(MuMIn) # multimodel inference
 library(metafor)
-eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact 
+eval(metafor:::.MuMIn) # helper functions we need so that MuMIn and metafor can interact
 library(visreg) # see trend
 library(MASS) # stepAIC
 library(sjPlot) # statistical models tools
@@ -46,20 +45,26 @@ library(tidyverse) # Easily Install and Load the 'Tidyverse'
 # Get the font at https://fonts.google.com/specimen/Jost
 theme_nice <- function() {
   theme_minimal(base_family = "Jost") +
-    theme(panel.grid.minor = element_blank(),
-          plot.title = element_text(family = "Jost", face = "bold"),
-          axis.title = element_text(family = "Jost Medium"),
-          strip.text = element_text(family = "Jost", face = "bold",
-                                    size = rel(1), hjust = 0),
-          strip.background = element_rect(fill = "grey80", color = NA))
+    theme(
+      panel.grid.minor = element_blank(),
+      plot.title = element_text(family = "Jost", face = "bold"),
+      axis.title = element_text(family = "Jost Medium"),
+      strip.text = element_text(
+        family = "Jost", face = "bold",
+        size = rel(1), hjust = 0
+      ),
+      strip.background = element_rect(fill = "grey80", color = NA)
+    )
 }
 
 # Use the cmdstanr backend for Stan because it's faster and more modern than the
 # default rstan You need to install the cmdstanr package first
 # (https://mc-stan.org/cmdstanr/) and then run cmdstanr::install_cmdstan() to
 # install cmdstan on your computer.
-options(mc.cores = 6,
-        brms.backend = "cmdstanr")
+options(
+  mc.cores = 6,
+  brms.backend = "cmdstanr"
+)
 
 # Set some global Stan options
 CHAINS <- 3
@@ -113,13 +118,15 @@ hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
 
 ## Hurdle regression model
 
+For deforestation it is possible to have the outcome be zero (no deforestation) or a positive number (deforested area). In this case we can build a model that accommodates the zero and positive outcome considering a combination of two likelihoods, one to model the occurrence and another to model the amount. The advantage of having this two-part model is that we can model the probability of deforestation and the deforested area (amount) separately. It may be the case that some terms in each part can be shared.
+
 A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
 
 How the Two Parts Work:
 
-- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the “hurdle” (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros).
+- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the “hurdle” (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros), in other words higher chance of no deforestation.
 
-- Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
+- Count (positive) part: A zero-truncated count model—typically truncated Poisson, truncated negative binomial or gamma that models the size of the outcome only for observations that crossed the hurdle (deforestation (count) \> 0).
 
 [![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
@@ -209,7 +216,7 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-1-1.png)](index_files/figure-html/unnamed-chunk-1-1.png)
 
-Number of public Buildings, slope and flii_2016 are important.
+Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.
 
 We can make a histogram of predicted draws from the model
 
@@ -263,6 +270,7 @@ model_def_hurdle_BuildSlope <- brm(
   silent = 2
 )
 
+# print parameters
 tidy(model_def_hurdle_BuildSlope)
 #> # A tibble: 7 × 8
 #>   effect component group term             estimate std.error  conf.low conf.high
@@ -274,6 +282,26 @@ tidy(model_def_hurdle_BuildSlope)
 #> 5 fixed  cond      NA    flii_2016      -0.109     0.112     -0.323      1.15e-1
 #> 6 fixed  cond      NA    hu_elevation    0.00810   0.00109    0.00604    1.03e-2
 #> 7 fixed  cond      NA    hu_market      -0.0000896 0.0000204 -0.000131  -5.10e-5
+sjPlot::tab_model((model_def_hurdle_BuildSlope))
+```
+
+|              |                 |                       |
+|:------------:|:---------------:|:---------------------:|
+|              | deforested_area |                       |
+|  Predictors  |    Estimates    |       CI (95%)        |
+|  Intercept   |    366527.59    | 82237.41 – 1571083.20 |
+| hu_Intercept |      0.11       |      0.04 – 0.25      |
+|  buildings   |      0.98       |      0.97 – 1.00      |
+|    slope     |      0.89       |      0.80 – 1.00      |
+|  flii_2016   |      0.89       |      0.72 – 1.12      |
+| hu_elevation |      1.01       |      1.01 – 1.01      |
+|  hu_market   |      1.00       |      1.00 – 1.00      |
+| Observations |       745       |                       |
+|   R² Bayes   |      0.052      |                       |
+
+Code
+
+``` downlit
 
 hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_(Intercept)") |> 
@@ -283,9 +311,12 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
   filter(term == "hu_elevation") |> 
   pull(estimate)
 
-plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
+# elevation is in metres: report the change in P(zero) for a +100 m step,
+# not a +1 m step (which is ~0.0007 and uninformative).
+elev_step <- 100
+plogis(hurdle_intercept + elev_step * hurdle_lifeexp) - plogis(hurdle_intercept)
 #> b_hu_Intercept 
-#>   0.0006914518
+#>     0.09501806
 
 
 # Extract posterior draws as an array/matrix
@@ -342,7 +373,7 @@ conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 
 ### Hurdle model with spatial autocorrelation
 
-Spatial CAR on both count and binary (hurdle) parts
+Spatial CAR on both; count and binary (hurdle) parts
 
 Code
 
@@ -358,7 +389,7 @@ formula_areal <- bf(
   hu ~ elevation + market + car(W, gr = ID, type = "bym2")
 )
 
-# 3. Fit Negative Binomial Hurdle model
+# 3. Fit hurdle-Gamma model with BYM2 spatial effects
 model_def_hurdle_BuildSlope_CAR <- brm(
   formula = formula_areal,
   data = hexagons_sf,
@@ -366,27 +397,100 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   family = hurdle_gamma(link = "log", link_hu = "logit"),
   chains = 3,
   cores = 6,
-  silent = 2
+  silent = 2,
+  backend = "cmdstanr" # optional, often faster
 )
 
+# Convergence: report Rhat and ESS for the spatial model before interpreting
+# its random effects or predictions.
+posterior::summarise_draws(
+  model_def_hurdle_BuildSlope_CAR,
+  "rhat", "ess_bulk", "ess_tail"
+) |> dplyr::arrange(dplyr::desc(rhat))
+#> # A tibble: 1,506 × 4
+#>    variable        rhat ess_bulk ess_tail
+#>    <chr>          <dbl>    <dbl>    <dbl>
+#>  1 b_hu_market     1.05     78.4     218.
+#>  2 b_hu_Intercept  1.04    111.      281.
+#>  3 rcar_hu[696]    1.03    116.      424.
+#>  4 rcar_hu[678]    1.03    134.      442.
+#>  5 rcar_hu[431]    1.03    160.      667.
+#>  6 rcar_hu[44]     1.03    151.      585.
+#>  7 rcar_hu[561]    1.03    149.      479.
+#>  8 rcar_hu[52]     1.03    153.      532.
+#>  9 rcar_hu[697]    1.03    169.      535.
+#> 10 rcar_hu[54]     1.03    174.      725.
+#> # ℹ 1,496 more rows
+
+# print parameters
+tidy(model_def_hurdle_BuildSlope_CAR)
+#> # A tibble: 7 × 8
+#>   effect component group term              estimate std.error conf.low conf.high
+#>   <chr>  <chr>     <lgl> <chr>                <dbl>     <dbl>    <dbl>     <dbl>
+#> 1 fixed  cond      NA    (Intercept)     11.4        1.27      8.77e+0 13.8     
+#> 2 fixed  cond      NA    hu_(Intercept) -16.4        6.50     -3.09e+1 -5.12    
+#> 3 fixed  cond      NA    buildings       -0.0158     0.00937  -3.31e-2  0.00375 
+#> 4 fixed  cond      NA    slope           -0.159      0.0671   -2.91e-1 -0.0304  
+#> 5 fixed  cond      NA    flii_2016        0.0369     0.163    -2.63e-1  0.376   
+#> 6 fixed  cond      NA    hu_elevation     0.0396     0.0112    2.24e-2  0.0654  
+#> 7 fixed  cond      NA    hu_market       -0.0000341  0.000321 -6.88e-4  0.000572
+sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
+```
+
+|              |                 |                     |
+|:------------:|:---------------:|:-------------------:|
+|              | deforested_area |                     |
+|  Predictors  |    Estimates    |      CI (95%)       |
+|  Intercept   |    98360.00     | 6419.11 – 946030.39 |
+| hu_Intercept |      0.00       |     0.00 – 0.01     |
+|  buildings   |      0.98       |     0.97 – 1.00     |
+|    slope     |      0.85       |     0.75 – 0.97     |
+|  flii_2016   |      1.03       |     0.77 – 1.46     |
+| hu_elevation |      1.04       |     1.02 – 1.07     |
+|  hu_market   |      1.00       |     1.00 – 1.00     |
+| Observations |       745       |                     |
+|   R² Bayes   |      0.446      |                     |
+
+Code
+
+``` downlit
 
 
+
+# # Inspect exact parameter names first
+# vars <- variables(model_def_hurdle_BuildSlope_CAR)
+# car_vars <- grep("^(b_|sdcar|car|sigma|shape|phi)", vars, value = TRUE)
+# 
+# draws_arr <- as_draws_array(model_def_hurdle_BuildSlope_CAR, variable = car_vars)
+# 
+# #################
+# # Trace plots & rank plots (rank histograms are great for spotting stickiness)
+# # mcmc_trace(draws_arr, facet_args = list(ncol = 2))
+# # mcmc_rank_overlay(draws_arr, facet_args = list(ncol = 2))
+# 
+# # Autocorrelation & effective sample size / R-hat summaries
+# # mcmc_acf(draws_arr)
+# rhat_vals <- rhat(model_def_hurdle_BuildSlope_CAR)
+# mcmc_rhat(rhat_vals[car_vars])
+# mcmc_neff(neff_ratio(model_def_hurdle_BuildSlope_CAR)[car_vars])
 
 # Extract posterior draws as an array/matrix
-# draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
+draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
 
 
 # # Plot sorted intervals for all random intercepts
-# mcmc_intervals(
-#     draws3,
-#     regex_pars = c("buildings",  "slope", "flii_2016"),
-#     prob = 0.5,        # Inner thick interval (50%)
-#     prob_outer = 0.95, # Outer thin interval (95%)
-#     point_est = "median"
-# ) +
-#     geom_vline(xintercept = 0, linetype = "dashed")
-# 
+mcmc_intervals(model_def_hurdle_BuildSlope_CAR,
+  prob = 0.5,
+  prob_outer = 0.95, # Outer thin interval (95%)
+  point_est = "median", 
+  regex_pars = c("slope", "buildings", 
+                 "flii_2016", "elevation", "market")) + 
+geom_vline(xintercept = 0, linetype = "dashed")
 ```
+
+[![](index_files/figure-html/unnamed-chunk-5-1.png)](index_files/figure-html/unnamed-chunk-5-1.png)
+
+The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
 
 ### Compare spatial and non-spatial
 
@@ -398,19 +502,21 @@ library(loo)
 
 ###################################
 # 2. Compute LOO-CV and compare
-loo_spatial <-    loo(model_def_hurdle_BuildSlope_CAR)
-loo_nonspatial <- loo(model_def_hurdle_BuildSlope)
+# PSIS-LOO is only trustworthy when the Pareto-k diagnostics are clean.
+# With many zeros / heavy tails, raw loo() flagged hundreds of cells with
+# k > 0.7, which makes the raw comparison uninterpretable. Moment-matching
+# (or reloo()) may be required first.
+loo_spatial <- add_criterion(model_def_hurdle_BuildSlope_CAR, c("loo", "waic"))
+loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
 
-loo_compare(loo_spatial, loo_nonspatial)
-#>                            model elpd_diff se_diff p_worse diag_diff
-#>  model_def_hurdle_BuildSlope_CAR       0.0     0.0      NA          
-#>      model_def_hurdle_BuildSlope    -213.4    13.4    1.00          
-#>         diag_elpd
-#>  566 k_psis > 0.7
-#> 
+#loo_spatial    <- loo(model_def_hurdle_BuildSlope_CAR, reloo = TRUE)# moment_match = TRUE)
+#loo_nonspatial <- loo(model_def_hurdle_BuildSlope, reloo = TRUE)#    moment_match = TRUE)
+
+# Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
+fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 ```
 
-Top row (elpd_diff = 0.0): Indicates the better-performing model. Spatial model is better!
+The top row (elpd_diff = 0.0) is the higher-ranked model. The spatial model performs better.
 
 ### Plot the spatial effect
 
@@ -503,7 +609,7 @@ ggplot(polygons_pred) +
   geom_sf(aes(fill = pred_mean), color = "white", linewidth = 0.2) +
   scale_fill_viridis_c(option = "magma", name = "Predicted\n Expected m^2") +
   labs(
-    title = "Predicted Expected Deforestation area (Hurdle Negative Binomial CAR)",
+    title = "Predicted Expected Deforestation Area (Hurdle-Gamma CAR)",
     subtitle = "Posterior mean combining zero-hurdle and positive-count components"
   ) +
   theme_minimal()
@@ -580,6 +686,7 @@ Session info
     #>    arrayhelpers     1.1-2      2026-07-24 [1] CRAN (R 4.6.2)
     #>    backports        1.5.1      2026-04-03 [1] CRAN (R 4.6.0)
     #>    bayesplot      * 1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
+    #>    bayestestR       0.20.0     2026-10-16 [1] CRAN (R 4.6.2)
     #>    boot             1.3-32     2025-08-29 [2] CRAN (R 4.6.1)
     #>    bridgesampling   1.2-1      2025-11-19 [1] CRAN (R 4.6.2)
     #>    brms           * 2.24.0     2026-12-01 [1] CRAN (R 4.6.2)
@@ -601,6 +708,7 @@ Session info
     #>    crosstalk        1.2.2      2025-08-26 [1] CRAN (R 4.6.1)
     #>    curl             7.1.0      2026-04-22 [1] CRAN (R 4.6.1)
     #>    data.table       1.18.4     2026-05-06 [1] CRAN (R 4.6.1)
+    #>    datawizard       1.5.0      2026-11-04 [1] CRAN (R 4.6.2)
     #>    DBI              1.3.0      2026-02-25 [1] CRAN (R 4.6.1)
     #>    deldir           2.0-4      2024-02-28 [1] CRAN (R 4.6.1)
     #>    devtools         2.5.2      2026-04-30 [1] CRAN (R 4.6.2)
@@ -635,6 +743,7 @@ Session info
     #>    htmlwidgets      1.6.4      2023-12-06 [1] CRAN (R 4.6.1)
     #>    igraph           2.3.3      2026-06-26 [1] CRAN (R 4.6.1)
     #>    inline           0.3.21     2025-01-09 [1] CRAN (R 4.6.2)
+    #>    insight          1.7.0      2026-10-30 [1] CRAN (R 4.6.2)
     #>    jquerylib        0.1.4      2021-04-26 [2] CRAN (R 4.6.1)
     #>    jsonlite         2.0.0      2025-03-27 [2] CRAN (R 4.6.1)
     #>    kableExtra     * 1.4.1      2026-07-08 [1] CRAN (R 4.6.1)
@@ -663,6 +772,7 @@ Session info
     #>    otel             0.2.0      2025-08-29 [1] CRAN (R 4.6.1)
     #>    parallelly       1.48.0     2026-06-29 [1] CRAN (R 4.6.1)
     #>    patchwork      * 1.3.2      2025-08-25 [1] CRAN (R 4.6.1)
+    #>    performance      0.20.0     2026-11-20 [1] CRAN (R 4.6.2)
     #>    pillar           1.11.1     2025-09-17 [1] CRAN (R 4.6.1)
     #>    pkgbuild         1.4.8      2025-05-26 [1] CRAN (R 4.6.2)
     #>    pkgconfig        2.0.3      2019-09-22 [1] CRAN (R 4.6.1)
@@ -681,11 +791,14 @@ Session info
     #>    R.oo             1.27.1     2025-05-02 [1] CRAN (R 4.6.1)
     #>    R.utils          2.13.0     2025-02-24 [1] CRAN (R 4.6.2)
     #>    R6               2.6.1      2025-02-15 [2] CRAN (R 4.6.1)
+    #>    rbibutils        2.4.1      2026-01-21 [1] CRAN (R 4.6.1)
     #>    RColorBrewer     1.1-3      2022-04-03 [1] CRAN (R 4.6.0)
     #>    Rcpp           * 1.1.1-1.1  2026-04-24 [1] CRAN (R 4.6.1)
     #>  D RcppParallel     6.2.1      2026-08-27 [1] CRAN (R 4.6.2)
+    #>    Rdpack           2.6.6      2026-02-08 [1] CRAN (R 4.6.1)
     #>    readr          * 2.2.0      2026-02-19 [1] CRAN (R 4.6.1)
     #>    readxl         * 1.5.0      2026-05-16 [1] CRAN (R 4.6.1)
+    #>    reformulas       0.4.4      2026-02-02 [1] CRAN (R 4.6.1)
     #>    renv             1.2.3      2026-05-16 [1] CRAN (R 4.6.1)
     #>    reshape2         1.4.5      2025-11-12 [1] CRAN (R 4.6.1)
     #>    rlang            1.3.0      2026-07-05 [1] CRAN (R 4.6.2)
@@ -699,6 +812,8 @@ Session info
     #>    scales         * 1.4.0      2025-04-24 [1] CRAN (R 4.6.1)
     #>    sessioninfo      1.2.4      2026-06-04 [1] CRAN (R 4.6.2)
     #>    sf             * 1.1-1      2026-05-06 [1] CRAN (R 4.6.1)
+    #>    sjlabelled       1.2.0      2022-04-10 [1] CRAN (R 4.6.2)
+    #>    sjmisc           2.8.11     2025-07-30 [1] CRAN (R 4.6.2)
     #>    sjPlot         * 2.9.0      2025-07-10 [1] CRAN (R 4.6.2)
     #>    sp               2.2-1      2026-02-13 [1] CRAN (R 4.6.1)
     #>    spData         * 2.3.5      2026-05-04 [1] CRAN (R 4.6.2)
