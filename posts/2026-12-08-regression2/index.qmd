@@ -145,7 +145,7 @@ How the Two Parts Work:
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`.
+Here we develop a Bayesian hurdle-Gamma regression model using the R package `brm`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
 :::
 
 ### Intercept-only hurdle model
@@ -336,10 +336,15 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   data = hexagons_sf,
   data2 = list(W = W),
   family = hurdle_gamma(link = "log", link_hu = "logit"),
-  chains = 3,
+  # More iterations + higher adapt_delta to keep bulk-ESS above ~400 on the
+  # spatial random effects (the previous run had a few parameters near 70-100).
+  chains = 4,
+  iter = 4000,
+  warmup = 2000,
   cores = 6,
   silent = 2,
-  backend = "cmdstanr" # optional, often faster
+  backend = "cmdstanr", # optional, often faster
+  control = list(adapt_delta = 0.95, max_treedepth = 12)
 )
 
 # Convergence: report Rhat and ESS for the spatial model before interpreting
@@ -388,8 +393,46 @@ geom_vline(xintercept = 0, linetype = "dashed")
 
 ```
 
-The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
+Check the convergence table above before interpreting the random effects: max Rhat should be ≲ 1.01 and bulk-ESS ≳ 400 (the larger run and higher `adapt_delta` are set to achieve this). The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
 
+
+### Is the hurdle justified? Compare with single-part alternatives
+
+The hurdle is defensible on process grounds (zero-dominated response + two distinct processes), but to check that it is also *statistically preferred* we compare it against single-model alternatives that can also accommodate zeros. Note that a plain Gamma GLM is **not** a valid competitor here: the response contains structural zeros and `brms::Gamma()` requires y > 0. The appropriate one-part competitors are a **zero-inflated Gamma (ZAGA)** — a point mass at zero plus a Gamma — and a **Tweedie** (compound Poisson-Gamma, which also has a point mass at zero).
+
+```{r family-compare}
+# Fit single-model alternatives on the same fixed effects as the non-spatial
+# hurdle, so the comparison isolates the distributional structure.
+
+# 1. Zero-inflated Gamma (ZAGA): single model with a zero-inflation component
+model_zaga <- brm(
+  bf(deforested_area ~ buildings + slope + flii_2016,
+     zi ~ elevation + market),
+  data = regre_table,
+  family = zero_inflated_gamma(link = "log", link_zi = "logit"),
+  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  silent = 2
+)
+
+# 2. Tweedie: single distribution with a point mass at zero (no separate part)
+model_tweedie <- brm(
+  deforested_area ~ buildings + slope + flii_2016,
+  data = regre_table,
+  family = Tweedie(link = "log"),
+  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  silent = 2
+)
+
+# 3. Compare families by predictive fit (WAIC, consistent with the spatial
+#    comparison below). Same response, so elpd is directly comparable.
+m_hurdle  <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
+m_zaga    <- add_criterion(model_zaga,                 c("loo", "waic"))
+m_tweedie <- add_criterion(model_tweedie,              c("loo", "waic"))
+
+loo_compare(m_hurdle, m_zaga, m_tweedie, criterion = "waic")
+```
+
+Read the ranking below: the model with the highest elpd (lowest WAIC) is the best-supported family. If the hurdle ranks at or near the top, the two-part structure is justified; if ZAGA or Tweedie ties or wins, the simpler one-part model should be preferred on parsimony. In all cases the final reported model remains the **spatial hurdle-Gamma**.
 
 ### Compare spatial and non-spatial
 
