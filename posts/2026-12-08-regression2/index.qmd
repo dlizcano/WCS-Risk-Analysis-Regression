@@ -138,7 +138,7 @@ How the Two Parts Work:
 
 - Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
 
-![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
+![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
 Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`. 
@@ -369,8 +369,8 @@ library(loo)
 
 ###################################
 # 2. Compute LOO-CV and compare
-loo_spatial <- loo(fit_areal)
-loo_nonspatial <- loo(model_def_hurdle_BuildSlope_CAR)
+loo_spatial <-    loo(model_def_hurdle_BuildSlope_CAR)
+loo_nonspatial <- loo(model_def_hurdle_BuildSlope)
 
 loo_compare(loo_spatial, loo_nonspatial)
 
@@ -432,12 +432,14 @@ h_map <- ggplot(polygons_plot) +
   theme_minimal()
 
 # Plot both maps
-# Side-by-side (2 columns)
-y_map + h_map
+# Side-by-side (2 rows)
+y_map / h_map
 # Or explicitly horizontal:
 # y_map | h_map
 
 ```
+
+
 
 
 ## Package Citation

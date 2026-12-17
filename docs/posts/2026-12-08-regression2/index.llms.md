@@ -9,6 +9,8 @@ Code
 library(grateful) # Facilitate Citation of R Packages
 library(readxl) # Read Excel Files
 library(readr) # Read CSV Files
+library(sf)
+library(spdep)
 
 library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
@@ -91,6 +93,24 @@ regre_table$population_2026[is.na(regre_table$population_2026)] <- 0 # Replace N
 DT::datatable(regre_table)
 ```
 
+Code
+
+``` downlit
+
+# Read GeoPackage of hexagons
+hexagons_sf <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")
+#> Reading layer `hexagons' from data source 
+#>   `C:\github\WCS-Risk-Analysis-Regression\posts\2026-12-08-regression2\data\hexagons.gpkg' 
+#>   using driver `GPKG'
+#> Simple feature collection with 745 features and 5 fields
+#> Geometry type: POLYGON
+#> Dimension:     XY
+#> Bounding box:  xmin: 168642.3 ymin: 9853037 xmax: 208048.9 ymax: 9892041
+#> Projected CRS: WGS 84 / UTM zone 18S
+# add table
+hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
+```
+
 ## Hurdle regression model
 
 A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
@@ -101,11 +121,11 @@ How the Two Parts Work:
 
 - Count (positive) part: A zero-truncated count model—typically truncated Poisson or truncated negative binomial—models the size of the outcome only for observations that crossed the hurdle (count \> 0).
 
-[![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
+[![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 > **TIP:**
 >
-> Here we develop a Bayesian hurdle regression model of the type Gamma with 3 chains and 20 thousand iterations using the R package `brm`.
+> Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`.
 
 ### Intercept-only hurdle model
 
@@ -189,7 +209,7 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-1-1.png)](index_files/figure-html/unnamed-chunk-1-1.png)
 
-Buildings, slope and flii_2016 are important.
+Number of public Buildings, slope and flii_2016 are important.
 
 We can make a histogram of predicted draws from the model
 
@@ -197,7 +217,7 @@ Code
 
 ``` downlit
 pred_gdp_hurdle <- model_gdp_hurdle |> 
-  predicted_draws(newdata = tibble(road = 1000, slope= 3, flii_2016=9, buildings=10)) |>
+  predicted_draws(newdata = tibble(road = 1000, slope= 10, flii_2016=8, buildings=10)) |>
   mutate(is_zero = .prediction == 0,
          .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
 
@@ -228,6 +248,8 @@ $$\begin{aligned}
 \text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
 \end{aligned}$$
+
+where $\text{logit}(\pi_i)$ is the formula for the probability of zero (probability of not deforesting), and $\log(\mu_i)$ is a formula for the mean of the count response (deforested mean area).
 
 Code
 
@@ -282,9 +304,11 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-3-1.png)](index_files/figure-html/unnamed-chunk-3-1.png)
 
-Slope and number of buildings are the most important for the intensity of deforestation and elevation and distance to market are important for a positive (1-0) deforestation.
+Slope and number of public buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
 
 #### Display conditional effects
+
+Function `conditonal_effects()` will plot predicted values of specific coefficients while holding all other variables constant, and it converts the results to their original scales.
 
 Code
 
@@ -314,6 +338,147 @@ conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 
 [![](index_files/figure-html/unnamed-chunk-4-8.png)](index_files/figure-html/unnamed-chunk-4-8.png)
 
+> hu at the **y axis** of the last two plots should be interpreted as probability of seen zero deforestation.
+
+### Hurdle model with spatial autocorrelation
+
+Spatial CAR on both count and binary (hurdle) parts
+
+Code
+
+``` downlit
+# 1. Create binary adjacency matrix from an sf polygon object (polygons_sf)
+nb <- poly2nb(hexagons_sf, queen = TRUE)
+W <- nb2mat(nb, style = "B", zero.policy = TRUE)
+rownames(W) <- hexagons_sf$ID
+
+# 2. Specify distributional formula: spatial CAR on both count and hurdle parts
+formula_areal <- bf(
+  deforested_area  ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2"),
+  hu ~ elevation + market + car(W, gr = ID, type = "bym2")
+)
+
+# 3. Fit Negative Binomial Hurdle model
+model_def_hurdle_BuildSlope_CAR <- brm(
+  formula = formula_areal,
+  data = hexagons_sf,
+  data2 = list(W = W),
+  family = hurdle_gamma(link = "log", link_hu = "logit"),
+  chains = 3,
+  cores = 6,
+  silent = 2
+)
+
+
+
+
+# Extract posterior draws as an array/matrix
+# draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
+
+
+# # Plot sorted intervals for all random intercepts
+# mcmc_intervals(
+#     draws3,
+#     regex_pars = c("buildings",  "slope", "flii_2016"),
+#     prob = 0.5,        # Inner thick interval (50%)
+#     prob_outer = 0.95, # Outer thin interval (95%)
+#     point_est = "median"
+# ) +
+#     geom_vline(xintercept = 0, linetype = "dashed")
+# 
+```
+
+### Compare spatial and non-spatial
+
+Code
+
+``` downlit
+library(posterior)
+library(loo)
+
+###################################
+# 2. Compute LOO-CV and compare
+loo_spatial <-    loo(model_def_hurdle_BuildSlope_CAR)
+loo_nonspatial <- loo(model_def_hurdle_BuildSlope)
+
+loo_compare(loo_spatial, loo_nonspatial)
+#>                            model elpd_diff se_diff p_worse diag_diff
+#>  model_def_hurdle_BuildSlope_CAR       0.0     0.0      NA          
+#>      model_def_hurdle_BuildSlope    -211.6    13.4    1.00          
+#>         diag_elpd
+#>  584 k_psis > 0.7
+#> 
+```
+
+Top row (elpd_diff = 0.0): Indicates the better-performing model. Spatial model is better!
+
+### Plot the spatial effect
+
+Code
+
+``` downlit
+library(brms)
+library(posterior)
+library(dplyr)
+library(ggplot2)
+
+# 1. Extract posterior draws for CAR parameters
+draws3 <- as_draws_df(model_def_hurdle_BuildSlope_CAR)
+
+# Positive count spatial effects (rcar[...])
+spatial_y <- draws3 %>%
+  select(starts_with("rcar[")) %>%
+  summarise(across(everything(), mean)) %>%
+  tidyr::pivot_longer(everything(), names_to = "param", values_to = "spatial_effect_y") %>%
+  mutate(ID = rownames(W))
+
+# Zero-hurdle spatial effects (rcar_hu[...])
+spatial_hu <- draws3 %>%
+  select(starts_with("rcar_hu[")) %>%
+  summarise(across(everything(), mean)) %>%
+  tidyr::pivot_longer(everything(), names_to = "param", values_to = "spatial_effect_hu") %>%
+  mutate(ID = rownames(W))
+
+# 2. Join back to sf object (ensure region_id types match, e.g., character)
+polygons_plot <- hexagons_sf %>%
+  mutate(ID = as.character(ID)) %>%
+  left_join(spatial_y, by = "ID") %>%
+  left_join(spatial_hu, by = "ID")
+
+# 3. Map the spatial effect (example for the positive count component)
+y_map <- ggplot(polygons_plot) +
+  geom_sf(aes(fill = spatial_effect_y), color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
+    name = "Spatial Effect\n(Log Scale)"
+  ) +
+  labs(title = "Posterior Mean Spatial Random Effect (Count Component)") +
+  theme_minimal()
+
+# 4. Map the spatial effect (example for the hu component)
+h_map <- ggplot(polygons_plot) +
+  geom_sf(aes(fill = spatial_effect_hu), color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
+    name = "Spatial Effect\n(Log Scale)"
+  ) +
+  labs(title = "Posterior Mean Spatial Random Effect (hu Component)") +
+  theme_minimal()
+
+# Plot both maps
+# Side-by-side (2 rows)
+y_map / h_map
+```
+
+[![](index_files/figure-html/unnamed-chunk-7-1.png)](index_files/figure-html/unnamed-chunk-7-1.png)
+
+Code
+
+``` downlit
+# Or explicitly horizontal:
+# y_map | h_map
+```
+
 ## Package Citation
 
 Code
@@ -323,7 +488,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
 pkgs
 ```
 
-We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
+We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
 
 ## Sesion info
 
@@ -349,6 +514,7 @@ Session info
     #>    arrayhelpers     1.1-2      2026-07-24 [1] CRAN (R 4.6.2)
     #>    backports        1.5.1      2026-04-03 [1] CRAN (R 4.6.0)
     #>    bayesplot      * 1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
+    #>    boot             1.3-32     2025-08-29 [2] CRAN (R 4.6.1)
     #>    bridgesampling   1.2-1      2025-11-19 [1] CRAN (R 4.6.2)
     #>    brms           * 2.24.0     2026-12-01 [1] CRAN (R 4.6.2)
     #>    Brobdingnag      1.3-1      2026-09-12 [1] CRAN (R 4.6.2)
@@ -358,6 +524,8 @@ Session info
     #>    cachem           1.1.0      2024-05-16 [2] CRAN (R 4.6.1)
     #>    cellranger       1.1.0      2016-07-27 [1] CRAN (R 4.6.1)
     #>    checkmate        2.3.4      2026-02-03 [1] CRAN (R 4.6.1)
+    #>    class            7.3-23     2025-01-01 [2] CRAN (R 4.6.1)
+    #>    classInt         0.4-11     2025-01-08 [1] CRAN (R 4.6.1)
     #>    cli              3.6.6      2026-04-09 [2] CRAN (R 4.6.0)
     #>    cmdstanr         0.9.0      2025-03-30 [1] https://stan-dev.r-universe.dev (R 4.6.2)
     #>    coda             0.19-4.1   2024-01-31 [1] CRAN (R 4.6.1)
@@ -367,11 +535,14 @@ Session info
     #>    crosstalk        1.2.2      2025-08-26 [1] CRAN (R 4.6.1)
     #>    curl             7.1.0      2026-04-22 [1] CRAN (R 4.6.1)
     #>    data.table       1.18.4     2026-05-06 [1] CRAN (R 4.6.1)
+    #>    DBI              1.3.0      2026-02-25 [1] CRAN (R 4.6.1)
+    #>    deldir           2.0-4      2024-02-28 [1] CRAN (R 4.6.1)
     #>    devtools         2.5.2      2026-04-30 [1] CRAN (R 4.6.2)
     #>    digest           0.6.39     2025-11-19 [2] CRAN (R 4.6.1)
     #>    distributional   0.8.1      2026-06-27 [1] CRAN (R 4.6.1)
     #>    dplyr          * 1.2.1      2026-04-03 [1] CRAN (R 4.6.1)
     #>    DT             * 0.34.0     2025-09-02 [1] CRAN (R 4.6.1)
+    #>    e1071            1.7-17     2025-12-18 [1] CRAN (R 4.6.1)
     #>    ellipsis         0.3.3      2026-04-04 [1] CRAN (R 4.6.2)
     #>    emmeans        * 2.0.5      2026-11-23 [1] CRAN (R 4.6.2)
     #>    estimability     2.0.0      2026-06-26 [1] CRAN (R 4.6.2)
@@ -396,17 +567,19 @@ Session info
     #>    hms              1.1.4      2025-10-17 [1] CRAN (R 4.6.1)
     #>    htmltools        0.5.9      2025-12-04 [2] CRAN (R 4.6.1)
     #>    htmlwidgets      1.6.4      2023-12-06 [1] CRAN (R 4.6.1)
+    #>    igraph           2.3.3      2026-06-26 [1] CRAN (R 4.6.1)
     #>    inline           0.3.21     2025-01-09 [1] CRAN (R 4.6.2)
     #>    jquerylib        0.1.4      2021-04-26 [2] CRAN (R 4.6.1)
     #>    jsonlite         2.0.0      2025-03-27 [2] CRAN (R 4.6.1)
     #>    kableExtra     * 1.4.1      2026-07-08 [1] CRAN (R 4.6.1)
+    #>    KernSmooth       2.23-26    2025-01-01 [2] CRAN (R 4.6.1)
     #>    knitr            1.51       2025-12-20 [2] CRAN (R 4.6.1)
     #>    labeling         0.4.3      2023-08-29 [1] CRAN (R 4.6.0)
     #>    later            1.4.8      2026-03-05 [1] CRAN (R 4.6.1)
     #>    lattice          0.22-9     2026-02-09 [2] CRAN (R 4.6.1)
     #>    lifecycle        1.0.5      2026-01-08 [2] CRAN (R 4.6.1)
     #>    listenv          1.1.0      2026-10-04 [1] CRAN (R 4.6.2)
-    #>    loo              2.10.1     2026-07-24 [1] CRAN (R 4.6.2)
+    #>    loo            * 2.10.1     2026-07-24 [1] CRAN (R 4.6.2)
     #>    lubridate      * 1.9.5      2026-02-04 [1] CRAN (R 4.6.1)
     #>    magrittr         2.0.5      2026-04-04 [1] CRAN (R 4.6.1)
     #>    MASS           * 7.3-66     2026-07-15 [1] CRAN (R 4.6.2)
@@ -429,8 +602,9 @@ Session info
     #>    pkgconfig        2.0.3      2019-09-22 [1] CRAN (R 4.6.1)
     #>    pkgload          1.5.3      2026-06-15 [1] CRAN (R 4.6.2)
     #>    plyr             1.8.9      2023-10-02 [1] CRAN (R 4.6.1)
-    #>    posterior        1.8.1      2026-11-26 [1] CRAN (R 4.6.2)
+    #>    posterior      * 1.8.1      2026-11-26 [1] CRAN (R 4.6.2)
     #>    processx         3.9.0      2026-04-22 [1] CRAN (R 4.6.1)
+    #>    proxy            0.4-29     2025-12-29 [1] CRAN (R 4.6.1)
     #>    ps               1.9.3      2026-04-20 [1] CRAN (R 4.6.1)
     #>    pscl           * 1.5.9      2024-01-31 [1] CRAN (R 4.6.2)
     #>    purrr          * 1.2.2      2026-04-10 [1] CRAN (R 4.6.1)
@@ -453,11 +627,16 @@ Session info
     #>    rstan            2.32.7     2025-03-10 [1] CRAN (R 4.6.2)
     #>    rstantools       2.7.1      2026-08-29 [1] CRAN (R 4.6.2)
     #>    rstudioapi       0.19.0     2026-06-11 [1] CRAN (R 4.6.1)
+    #>    s2               1.1.11     2026-06-01 [1] CRAN (R 4.6.1)
     #>    S7               0.2.2      2026-04-22 [1] CRAN (R 4.6.1)
     #>    sass             0.4.10     2025-04-11 [2] CRAN (R 4.6.1)
     #>    scales         * 1.4.0      2025-04-24 [1] CRAN (R 4.6.1)
     #>    sessioninfo      1.2.4      2026-06-04 [1] CRAN (R 4.6.2)
+    #>    sf             * 1.1-1      2026-05-06 [1] CRAN (R 4.6.1)
     #>    sjPlot         * 2.9.0      2025-07-10 [1] CRAN (R 4.6.2)
+    #>    sp               2.2-1      2026-02-13 [1] CRAN (R 4.6.1)
+    #>    spData         * 2.3.5      2026-05-04 [1] CRAN (R 4.6.2)
+    #>    spdep          * 1.4-3      2026-11-22 [1] CRAN (R 4.6.2)
     #>    StanHeaders      2.39.1.1   2026-11-03 [1] CRAN (R 4.6.2)
     #>    stringi          1.8.7      2025-03-27 [1] CRAN (R 4.6.0)
     #>    stringr        * 1.6.0      2025-11-04 [1] CRAN (R 4.6.1)
@@ -474,6 +653,7 @@ Session info
     #>    tidyverse      * 2.0.0      2023-02-22 [1] CRAN (R 4.6.1)
     #>    timechange       0.4.0      2026-01-29 [1] CRAN (R 4.6.1)
     #>    tzdb             0.5.0      2025-03-15 [1] CRAN (R 4.6.1)
+    #>    units            1.0-1      2026-03-11 [1] CRAN (R 4.6.1)
     #>    usethis          3.2.2      2026-09-10 [1] CRAN (R 4.6.2)
     #>    utf8             1.2.6      2025-06-08 [1] CRAN (R 4.6.1)
     #>    V8               8.2.0      2026-04-21 [1] CRAN (R 4.6.1)
@@ -481,6 +661,7 @@ Session info
     #>    viridisLite      0.4.3      2026-02-04 [1] CRAN (R 4.6.1)
     #>    visreg         * 3.0.0      2026-07-28 [1] CRAN (R 4.6.2)
     #>    withr            3.0.3      2026-06-19 [1] CRAN (R 4.6.1)
+    #>    wk               0.9.5      2025-12-18 [1] CRAN (R 4.6.1)
     #>    xfun             0.60       2026-07-09 [1] CRAN (R 4.6.1)
     #>    xml2             1.6.0      2026-06-22 [1] CRAN (R 4.6.1)
     #>    xtable           1.8-8      2026-02-22 [1] CRAN (R 4.6.2)
@@ -504,6 +685,10 @@ Allaire, JJ, Yihui Xie, Christophe Dervieux, et al. 2026. *rmarkdown: Dynamic Do
 
 Bartoń, Kamil. 2026. *MuMIn: Multi-Model Inference*. <https://doi.org/10.32614/CRAN.package.MuMIn>.
 
+Bivand, Roger S., Edzer Pebesma, and Virgilio Gómez-Rubio. 2013. *Applied Spatial Data Analysis with R, Second Edition*. Springer, NY. <https://asdar-book.org/>.
+
+Bivand, Roger, and David W. S. Wong. 2018. “Comparing Implementations of Global and Local Indicators of Spatial Association.” *TEST* 27 (3): 716–48. <https://doi.org/10.1007/s11749-018-0599-x>.
+
 Bolker, Ben, and David Robinson. 2026. *broom.mixed: Tidying Methods for Mixed Models*. <https://doi.org/10.32614/CRAN.package.broom.mixed>.
 
 Breheny, Patrick, and Woodrow Burchett. 2017. “Visualization of Regression Models Using Visreg.” *The R Journal* 9 (2): 56–71. <https://doi.org/10.32614/RJ-2017-046>.
@@ -513,6 +698,8 @@ Bürkner, Paul-Christian. 2017. “brms: An R Package for Bayesian Multilevel Mo
 Bürkner, Paul-Christian. 2018. “Advanced Bayesian Multilevel Modeling with the R Package brms.” *The R Journal* 10 (1): 395–411. <https://doi.org/10.32614/RJ-2018-017>.
 
 Bürkner, Paul-Christian. 2021. “Bayesian Item Response Modeling in R with brms and Stan.” *Journal of Statistical Software* 100 (5): 1–54. <https://doi.org/10.18637/jss.v100.i05>.
+
+Bürkner, Paul-Christian, Jonah Gabry, Matthew Kay, and Aki Vehtari. 2026. *posterior: Tools for Working with Posterior Distributions*. <https://mc-stan.org/posterior/>.
 
 Gabry, Jonah, and Tristan Mahr. 2026. *bayesplot: Plotting for Bayesian Models*. <https://mc-stan.org/bayesplot/>.
 
@@ -524,13 +711,29 @@ Kay, Matthew. 2024. *tidybayes: Tidy Data and Geoms for Bayesian Models*. <https
 
 Kuhn, Max, Simon Jackson, and Jorge Cimentada. 2025. *corrr: Correlations in r*. <https://doi.org/10.32614/CRAN.package.corrr>.
 
+Lambert, Ben, and Aki Vehtari. 2022. “Rstar: A Robust MCMC Convergence Diagnostic with Uncertainty Using Decision Tree Classifiers.” *Bayesian Analysis* 17 (2): 353–79. <https://doi.org/10.1214/20-BA1252>.
+
 Lenth, Russell V., and Julia Piaskowski. 2026. *emmeans: Estimated Marginal Means, Aka Least-Squares Means*. <https://doi.org/10.32614/CRAN.package.emmeans>.
 
 Lüdecke, Daniel. 2025. *sjPlot: Data Visualization for Statistics in Social Science*. <https://CRAN.R-project.org/package=sjPlot>.
 
+Magnusson, Måns, Michael Riis Andersen, Johan Jonasson, and Aki Vehtari. 2019a. “Leave-One-Out Cross-Validation for Large Data.” *Thirty-Sixth International Conference on Machine Learning* 97: 4244–53.
+
+Magnusson, Måns, Michael Riis Andersen, Johan Jonasson, and Aki Vehtari. 2019b. “Leave-One-Out Cross-Validation for Model Comparison in Large Data.” *Proceedings of the 23rd International Conference on Artificial Intelligence and Statistics (AISTATS)* 108: 341–51.
+
+Margossian, Charles C., Matthew D. Hoffman, Pavel Sountsov, Lionel Riou-Durand, Aki Vehtari, and Andrew Gelman. 2024. “Nested Rhat: Assessing the Convergence of Markov Chain Monte Carlo When Running Many Short Chains.” *Bayesian Analysis*, ahead of print. <https://doi.org/10.1214/24-BA1453>.
+
 Mills, Blake Robert. 2022. *MetBrewer: Color Palettes Inspired by Works at the Metropolitan Museum of Art*. <https://doi.org/10.32614/CRAN.package.MetBrewer>.
 
 Müller, Kirill, Lorenz Walthert, and Indrajeet Patil. 2025. *styler: Non-Invasive Pretty Printing of r Code*. <https://doi.org/10.32614/CRAN.package.styler>.
+
+Paananen, Topi, Juho Piironen, Paul-Christian Buerkner, and Aki Vehtari. 2021. “Implicitly Adaptive Importance Sampling.” *Statistics and Computing* 31: 16.
+
+Pebesma, Edzer. 2018. “Simple Features for R: Standardized Support for Spatial Vector Data.” *The R Journal* 10 (1): 439–46. <https://doi.org/10.32614/RJ-2018-009>.
+
+Pebesma, Edzer, and Roger Bivand. 2023. *Spatial Data Science: With applications in R*. Chapman and Hall/CRC. <https://doi.org/10.1201/9780429459016>.
+
+Pebesma, Edzer, and Roger S. Bivand. 2023. *Spatial Data Science with Applications in R*. Chapman & Hall. <https://r-spatial.org/book/>.
 
 Pedersen, Thomas Lin. 2025. *patchwork: The Composer of Plots*. <https://doi.org/10.32614/CRAN.package.patchwork>.
 
@@ -538,13 +741,27 @@ R Core Team. 2026. *R: A Language and Environment for Statistical Computing*. R 
 
 Ripley, Brian D., and William N. Venables. 2002. *Modern Applied Statistics with s*. Fourth. Springer. <https://www.stats.ox.ac.uk/pub/MASS4/>.
 
+Roger Bivand. 2022. “R Packages for Analyzing Spatial Data: A Comparative Case Study with Areal Data.” *Geographical Analysis* 54 (3): 488–518. <https://doi.org/10.1111/gean.12319>.
+
 Säilynoja, Teemu, Paul-Christian Bürkner, and Aki Vehtari. 2022. “Graphical Test for Discrete Uniformity and Its Applications in Goodness-of-Fit Evaluation and Multiple Sample Comparison.” *Statistics and Computing* 32 (2): 32. <https://doi.org/10.1007/s11222-022-10090-6>.
 
 Säilynoja, Teemu, Andrew Johnson, Osvaldo Martin, and Aki Vehtari. 2026. “Recommendations for Visual Predictive Checks in Bayesian Workflow.” *Journal of Visualization and Interaction* 1 (1). <https://doi.org/10.54337/jovi.v1i1.11478>.
 
+Sivula, Tuomas, Måns Magnusson, Asael Alonzo Matamoros, and Aki Vehtari. 2025. “Uncertainty in Bayesian Leave-One-Out Cross-Validation Based Model Comparison.” *Bayesian Analysis*.
+
 Tesso, Herman, and Aki Vehtari. 2026. “LOO-PIT Predictive Model Checking.” *arXiv Preprint arXiv:2603.02928*, ahead of print. <https://doi.org/10.48550/arXiv.2603.02928>.
 
 van den Brand, Teun. 2025. *Ggh4x: Hacks for “ggplot2”*. <https://doi.org/10.32614/CRAN.package.ggh4x>.
+
+Vehtari, Aki, Jonah Gabry, Måns Magnusson, et al. 2026. *loo: Efficient Leave-One-Out Cross-Validation and WAIC for Bayesian Models*. <https://mc-stan.org/loo/>.
+
+Vehtari, Aki, Andrew Gelman, and Jonah Gabry. 2017. “Practical Bayesian Model Evaluation Using Leave-One-Out Cross-Validation and WAIC.” *Statistics and Computing* 27: 1413–32. <https://doi.org/10.1007/s11222-016-9696-4>.
+
+Vehtari, Aki, Andrew Gelman, Daniel Simpson, Bob Carpenter, and Paul-Christian Bürkner. 2021. “Rank-Normalization, Folding, and Localization: An Improved Rhat for Assessing Convergence of MCMC (with Discussion).” *Bayesian Analysis* 16 (2): 667–718.
+
+Vehtari, Aki, Daniel Simpson, Andrew Gelman, Yuling Yao, and Jonah Gabry. 2024a. “Pareto Smoothed Importance Sampling.” *Journal of Machine Learning Research* 25 (72): 1–58.
+
+Vehtari, Aki, Daniel Simpson, Andrew Gelman, Yuling Yao, and Jonah Gabry. 2024b. “Pareto Smoothed Importance Sampling.” *Journal of Machine Learning Research* 25 (72): 1–58.
 
 Viechtbauer, Wolfgang. 2010. “Conducting Meta-Analyses in R with the metafor Package.” *Journal of Statistical Software* 36 (3): 1–48. <https://doi.org/10.18637/jss.v036.i03>.
 
@@ -563,6 +780,8 @@ Xie, Yihui, J. J. Allaire, and Garrett Grolemund. 2018. *R Markdown: The Definit
 Xie, Yihui, Joe Cheng, Xianying Tan, and Garrick Aden-Buie. 2025. *DT: A Wrapper of the JavaScript Library “DataTables”*. <https://doi.org/10.32614/CRAN.package.DT>.
 
 Xie, Yihui, Christophe Dervieux, and Emily Riederer. 2020. *R Markdown Cookbook*. Chapman; Hall/CRC. <https://yihui.org/rmarkdown-cookbook>.
+
+Yao, Yuling, Aki Vehtari, Daniel Simpson, and Andrew Gelman. 2018. “Using Stacking to Average Bayesian Predictive Distributions.” *Bayesian Analysis* 13: 917–1007. <https://doi.org/10.1214/17-BA1091>.
 
 Zeileis, Achim, Christian Kleiber, and Simon Jackman. 2008. “Regression Models for Count Data in R.” *Journal of Statistical Software* 27 (8). <https://www.jstatsoft.org/v27/i08/>.
 
