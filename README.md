@@ -1,2 +1,2 @@
 # WCS-Risk Analysis
-Risk Analysis Using Negative Binomial Hurdle Regression for Napo, Ecuador
+Risk Analysis Using a Bayesian Hurdle-Gamma Regression for Napo, Ecuador

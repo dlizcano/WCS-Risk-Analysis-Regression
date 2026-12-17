@@ -214,7 +214,7 @@ mcmc_intervals(
 
 
 ```
-Number of public Buildings, slope and flii_2016 are important.  
+Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.  
 
 
 We can make a histogram of predicted draws from the model
@@ -278,7 +278,10 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
   filter(term == "hu_elevation") |> 
   pull(estimate)
 
-plogis(hurdle_intercept + hurdle_lifeexp) - plogis(hurdle_intercept)
+# elevation is in metres: report the change in P(zero) for a +100 m step,
+# not a +1 m step (which is ~0.0007 and uninformative).
+elev_step <- 100
+plogis(hurdle_intercept + elev_step * hurdle_lifeexp) - plogis(hurdle_intercept)
 
 
 # Extract posterior draws as an array/matrix
@@ -327,7 +330,7 @@ formula_areal <- bf(
   hu ~ elevation + market + car(W, gr = ID, type = "bym2")
 )
 
-# 3. Fit Negative Binomial Hurdle model
+# 3. Fit hurdle-Gamma model with BYM2 spatial effects
 model_def_hurdle_BuildSlope_CAR <- brm(
   formula = formula_areal,
   data = hexagons_sf,
@@ -337,6 +340,14 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   cores = 6,
   silent = 2
 )
+
+# Convergence: report Rhat and ESS for the spatial model before interpreting
+# its random effects or predictions.
+posterior::summarise_draws(
+  model_def_hurdle_BuildSlope_CAR,
+  "rhat", "ess_bulk", "ess_tail"
+) |>
+  dplyr::arrange(dplyr::desc(rhat))
 
 
 
@@ -369,16 +380,23 @@ library(loo)
 
 ###################################
 # 2. Compute LOO-CV and compare
-loo_spatial <-    loo(model_def_hurdle_BuildSlope_CAR)
-loo_nonspatial <- loo(model_def_hurdle_BuildSlope)
+# PSIS-LOO is only trustworthy when the Pareto-k diagnostics are clean.
+# With many zeros / heavy tails, raw loo() flagged hundreds of cells with
+# k > 0.7, which makes the raw comparison uninterpretable. Moment-matching
+# (or reloo()) is required first.
+loo_spatial    <- loo(model_def_hurdle_BuildSlope_CAR, moment_match = TRUE)
+loo_nonspatial <- loo(model_def_hurdle_BuildSlope,     moment_match = TRUE)
 
+# Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
 loo_compare(loo_spatial, loo_nonspatial)
+pareto_k_table(loo_spatial)
+pareto_k_table(loo_nonspatial)
 
 
 
 ```
 
-Top row (elpd_diff = 0.0): Indicates the better-performing model. Spatial model is better!
+The top row (elpd_diff = 0.0) is the higher-ranked model. Treat the ranking as valid only if the Pareto-k diagnostics are clean after moment-matching (and ideally confirm with spatial K-fold); otherwise the difference is not interpretable.
 
 ### Plot the spatial effect
 
@@ -461,7 +479,7 @@ ggplot(polygons_pred) +
   geom_sf(aes(fill = pred_mean), color = "white", linewidth = 0.2) +
   scale_fill_viridis_c(option = "magma", name = "Predicted\n Expected m^2") +
   labs(
-    title = "Predicted Expected Deforestation area (Hurdle Negative Binomial CAR)",
+    title = "Predicted Expected Deforestation Area (Hurdle-Gamma CAR)",
     subtitle = "Posterior mean combining zero-hurdle and positive-count components"
   ) +
   theme_minimal()
