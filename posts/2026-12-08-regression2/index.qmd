@@ -9,7 +9,7 @@ author:
     # affiliation-url: "https://wildmon.ai/team"
 date: '2026-12-05'
 file-modified: Sys.Date()
-categories: [R, spatial, GIS, Napo, Ecuador, Maps]
+categories: [R, Deforestation, Hurdle model, Bayes]
 image: 'img/preview.png'
 draft: false
 citation: true
@@ -36,6 +36,8 @@ First we load some R packages
 library(grateful) # Facilitate Citation of R Packages
 library(readxl) # Read Excel Files
 library(readr) # Read CSV Files
+library(sf)
+library(spdep)
 
 library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
@@ -116,6 +118,10 @@ regre_table$population_2026[is.na(regre_table$population_2026)] <- 0 # Replace N
 
 DT::datatable(regre_table)
 
+# Read GeoPackage of hexagons
+hexagons_sf <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")
+# add table
+hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
 
 ```
 
@@ -135,7 +141,7 @@ How the Two Parts Work:
 ![](C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle regression model of the type Gamma with 3 chains and 20 thousand iterations using the R package `brm`. 
+Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`. 
 :::
 
 ### Intercept-only hurdle model
@@ -208,14 +214,14 @@ mcmc_intervals(
 
 
 ```
-Buildings, slope and flii_2016 are important.  
+Number of public Buildings, slope and flii_2016 are important.  
 
 
 We can make a histogram of predicted draws from the model
 
 ```{r}
 pred_gdp_hurdle <- model_gdp_hurdle |> 
-  predicted_draws(newdata = tibble(road = 1000, slope= 3, flii_2016=9, buildings=10)) |>
+  predicted_draws(newdata = tibble(road = 1000, slope= 10, flii_2016=8, buildings=10)) |>
   mutate(is_zero = .prediction == 0,
          .prediction = ifelse(is_zero, .prediction - 0.1, .prediction))
 
@@ -291,14 +297,148 @@ mcmc_intervals(
 
 
 ```
-Slope and number of buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
+Slope and number of public buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
 
 #### Display conditional effects
+
+Function `conditonal_effects()` will plot predicted values of specific coefficients while holding all other variables constant, and it converts the results to their original scales.
 
 ```{r}
 conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
+
+> hu at the **y axis** of the last two plots should be interpreted as probability of seen zero deforestation. 
+
+### Hurdle model with spatial autocorrelation
+
+Spatial CAR on both count and binary (hurdle) parts
+
+
+```{r}
+# 1. Create binary adjacency matrix from an sf polygon object (polygons_sf)
+nb <- poly2nb(hexagons_sf, queen = TRUE)
+W <- nb2mat(nb, style = "B", zero.policy = TRUE)
+rownames(W) <- hexagons_sf$ID
+
+# 2. Specify distributional formula: spatial CAR on both count and hurdle parts
+formula_areal <- bf(
+  deforested_area  ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2"),
+  hu ~ elevation + market + car(W, gr = ID, type = "bym2")
+)
+
+# 3. Fit Negative Binomial Hurdle model
+model_def_hurdle_BuildSlope_CAR <- brm(
+  formula = formula_areal,
+  data = hexagons_sf,
+  data2 = list(W = W),
+  family = hurdle_gamma(link = "log", link_hu = "logit"),
+  chains = 3,
+  cores = 6,
+  silent = 2
+)
+
+
+
+
+# Extract posterior draws as an array/matrix
+# draws3 <- as.matrix(model_def_hurdle_BuildSlope_CAR)
+
+
+# # Plot sorted intervals for all random intercepts
+# mcmc_intervals(
+#     draws3,
+#     regex_pars = c("buildings",  "slope", "flii_2016"),
+#     prob = 0.5,        # Inner thick interval (50%)
+#     prob_outer = 0.95, # Outer thin interval (95%)
+#     point_est = "median"
+# ) +
+#     geom_vline(xintercept = 0, linetype = "dashed")
+# 
+
+
+
+```
+
+
+### Compare spatial and non-spatial
+
+```{r, message=FALSE, warning=FALSE}
+library(posterior)
+library(loo)
+
+###################################
+# 2. Compute LOO-CV and compare
+loo_spatial <- loo(fit_areal)
+loo_nonspatial <- loo(model_def_hurdle_BuildSlope_CAR)
+
+loo_compare(loo_spatial, loo_nonspatial)
+
+
+
+```
+
+Top row (elpd_diff = 0.0): Indicates the better-performing model. Spatial model is better!
+
+### Plot the spatial effect
+
+```{r}
+library(brms)
+library(posterior)
+library(dplyr)
+library(ggplot2)
+
+# 1. Extract posterior draws for CAR parameters
+draws3 <- as_draws_df(model_def_hurdle_BuildSlope_CAR)
+
+# Positive count spatial effects (rcar[...])
+spatial_y <- draws3 %>%
+  select(starts_with("rcar[")) %>%
+  summarise(across(everything(), mean)) %>%
+  tidyr::pivot_longer(everything(), names_to = "param", values_to = "spatial_effect_y") %>%
+  mutate(ID = rownames(W))
+
+# Zero-hurdle spatial effects (rcar_hu[...])
+spatial_hu <- draws3 %>%
+  select(starts_with("rcar_hu[")) %>%
+  summarise(across(everything(), mean)) %>%
+  tidyr::pivot_longer(everything(), names_to = "param", values_to = "spatial_effect_hu") %>%
+  mutate(ID = rownames(W))
+
+# 2. Join back to sf object (ensure region_id types match, e.g., character)
+polygons_plot <- hexagons_sf %>%
+  mutate(ID = as.character(ID)) %>%
+  left_join(spatial_y, by = "ID") %>%
+  left_join(spatial_hu, by = "ID")
+
+# 3. Map the spatial effect (example for the positive count component)
+y_map <- ggplot(polygons_plot) +
+  geom_sf(aes(fill = spatial_effect_y), color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
+    name = "Spatial Effect\n(Log Scale)"
+  ) +
+  labs(title = "Posterior Mean Spatial Random Effect (Count Component)") +
+  theme_minimal()
+
+# 4. Map the spatial effect (example for the hu component)
+h_map <- ggplot(polygons_plot) +
+  geom_sf(aes(fill = spatial_effect_hu), color = "white", linewidth = 0.2) +
+  scale_fill_gradient2(
+    low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
+    name = "Spatial Effect\n(Log Scale)"
+  ) +
+  labs(title = "Posterior Mean Spatial Random Effect (hu Component)") +
+  theme_minimal()
+
+# Plot both maps
+# Side-by-side (2 columns)
+y_map + h_map
+# Or explicitly horizontal:
+# y_map | h_map
+
+```
+
 
 ## Package Citation
 

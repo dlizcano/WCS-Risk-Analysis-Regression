@@ -501,6 +501,7 @@ tm_shape(hexagons) +
 ################# Extract mean distance
 rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean, na.rm = TRUE)
 
+# extract raster and add to hexagons
 
 
 
@@ -523,6 +524,10 @@ grid_poly <- hexagons %>%
     total_area = st_area(.)
   )
 
+#############################
+#### save hexagons
+st_write(grid_poly, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")
+########################
 deforest_union <- Deforest %>%
   st_make_valid() %>%
   st_union()
@@ -549,11 +554,14 @@ hexagons_final <- grid_poly %>%
   )
 
 
+
 ################
-### Count the number of buildings on each polygon
+### Count the number of public buildings on each polygon
 # Count how many smaller polygons intersect each larger polygon
 hexagons_final$buildings <- lengths(st_intersects(hexagons, buildings))
 ###############
+
+# hexagon_covs_full <- left_join( , by="ID")
 
 
 # remove geometry and make data frame
@@ -578,7 +586,10 @@ mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area b
 ```{r table}
 
 regre_table1 <- left_join(deforestation_final, rast_distances_extracted, by="ID") 
+
 regre_table <- left_join(regre_table1, raster_df) |> st_drop_geometry()
+# hexagon_covs_full <- left_join(hexagons_final, raster_df, by="ID") 
+
 datatable(regre_table)
 write_csv(regre_table, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression1/data/regre_table.csv")
 ```

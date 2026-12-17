@@ -409,11 +409,9 @@ window.Quarto = {
       </div>
                           <div class="quarto-categories">
                 <div class="quarto-category">R</div>
-                <div class="quarto-category">spatial</div>
-                <div class="quarto-category">GIS</div>
-                <div class="quarto-category">Napo</div>
-                <div class="quarto-category">Ecuador</div>
-                <div class="quarto-category">Maps</div>
+                <div class="quarto-category">Deforestation</div>
+                <div class="quarto-category">Hurdle model</div>
+                <div class="quarto-category">Bayes</div>
               </div>
                   </div>
   </div>
@@ -590,16 +588,16 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 \]</span></p>
 <div class="cell">
 <details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span></span>
-<span><span class="va">model_gdp_hurdle</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brm.html">brm</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brmsformula.html">bf</a></span><span class="op">(</span><span class="va">deforested_area</span>  <span class="op">~</span> <span class="va">buildings</span> <span class="op">+</span> <span class="va">road</span> <span class="op">+</span> <span class="va">slope</span> <span class="op">+</span> <span class="va">flii_2016</span>,</span>
+<span><span class="va">model_gdp_hurdle</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brm.html">brm</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brmsformula.html">bf</a></span><span class="op">(</span><span class="va">deforested_area</span>  <span class="op">~</span> <span class="va">buildings</span> <span class="op">+</span> <span class="va">road</span> <span class="op">+</span> <span class="va">slope</span> <span class="op">+</span> <span class="va">flii_2016</span>,</span>
 <span>     <span class="va">hu</span> <span class="op">~</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">regre_table</span>,</span>
-<span>  family <span class="op">=</span> <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brmsfamily.html">hurdle_gamma</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span>, link_hu <span class="op">=</span> <span class="st">"logit"</span><span class="op">)</span>, <span class="co">#hurdle_lognormal(), #</span></span>
+<span>  family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brmsfamily.html">hurdle_gamma</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span>, link_hu <span class="op">=</span> <span class="st">"logit"</span><span class="op">)</span>, <span class="co">#hurdle_lognormal(), #</span></span>
 <span>  chains <span class="op">=</span> <span class="va">CHAINS</span>, iter <span class="op">=</span> <span class="va">ITER</span>, warmup <span class="op">=</span> <span class="va">WARMUP</span>, seed <span class="op">=</span> <span class="va">BAYES_SEED</span>,</span>
 <span>  silent <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/generics/man/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A tibble: 6 × 8</span></span>
 <span><span class="co">#&gt;   effect component group term            estimate std.error   conf.low conf.high</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;  &lt;chr&gt;     &lt;lgl&gt; &lt;chr&gt;              &lt;dbl&gt;     &lt;dbl&gt;      &lt;dbl&gt;     &lt;dbl&gt;</span></span>
@@ -610,7 +608,7 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 <span><span class="co">#&gt; 5 fixed  cond      NA    slope          -0.261     0.110    -0.383     -0.0486  </span></span>
 <span><span class="co">#&gt; 6 fixed  cond      NA    flii_2016      -0.536     0.427    -1.12       0.0346</span></span>
 <span></span>
-<span><span class="va">hu_intercept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
+<span><span class="va">hu_intercept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/generics/man/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html">filter</a></span><span class="op">(</span><span class="va">term</span> <span class="op">==</span> <span class="st">"hu_(Intercept)"</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html">pull</a></span><span class="op">(</span><span class="va">estimate</span><span class="op">)</span></span>
 <span></span>
@@ -630,7 +628,7 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 <span><span class="co"># pp_check(model_gdp_hurdle)</span></span>
 <span></span>
 <span><span class="co"># Logged</span></span>
-<span><span class="va">pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://mc-stan.org/rstantools/reference/posterior_predict.html">posterior_predict</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span></span>
+<span><span class="va">pred</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/rstantools/man/posterior_predict.html">posterior_predict</a></span><span class="op">(</span><span class="va">model_gdp_hurdle</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># sjPlot::tab_model((pred))</span></span>
 <span></span>
@@ -669,7 +667,7 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_histogram.html">geom_histogram</a></span><span class="op">(</span><span class="fu"><a href="https://ggplot2.tidyverse.org/reference/aes.html">aes</a></span><span class="op">(</span>fill <span class="op">=</span> <span class="va">is_zero</span><span class="op">)</span>, binwidth <span class="op">=</span> <span class="fl">3000</span>, </span>
 <span>                 boundary <span class="op">=</span> <span class="fl">0</span>, color <span class="op">=</span> <span class="st">"white"</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/geom_abline.html">geom_vline</a></span><span class="op">(</span>xintercept <span class="op">=</span> <span class="fl">0</span><span class="op">)</span> <span class="op">+</span> </span>
-<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html">scale_x_continuous</a></span><span class="op">(</span>labels <span class="op">=</span> <span class="op">(</span><span class="va">scale_cut</span> <span class="op">=</span> <span class="fu"><a href="https://scales.r-lib.org/reference/number.html">cut_short_scale</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
+<span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_continuous.html">scale_x_continuous</a></span><span class="op">(</span>labels <span class="op">=</span> <span class="op">(</span><span class="va">scale_cut</span> <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/scales/man/number.html">cut_short_scale</a></span><span class="op">(</span><span class="op">)</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/scale_manual.html">scale_fill_manual</a></span><span class="op">(</span>values <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="va">clrs</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span>, <span class="va">clrs</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span>, </span>
 <span>                    guide <span class="op">=</span> <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/guide_legend.html">guide_legend</a></span><span class="op">(</span>reverse <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span> <span class="op">+</span></span>
 <span>  <span class="fu"><a href="https://ggplot2.tidyverse.org/reference/labs.html">labs</a></span><span class="op">(</span>x <span class="op">=</span> <span class="st">"Deforestation"</span>, y <span class="op">=</span> <span class="st">"Count"</span>, fill <span class="op">=</span> <span class="st">"Is zero?"</span>,</span>
@@ -695,16 +693,16 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 \end{aligned}
 \]</span></p>
 <div class="cell">
-<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">model_def_hurdle_BuildSlope</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brm.html">brm</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brmsformula.html">bf</a></span><span class="op">(</span><span class="va">deforested_area</span>  <span class="op">~</span> <span class="va">buildings</span> <span class="op">+</span> <span class="va">slope</span> <span class="op">+</span> <span class="va">flii_2016</span>,</span>
+<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="va">model_def_hurdle_BuildSlope</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brm.html">brm</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brmsformula.html">bf</a></span><span class="op">(</span><span class="va">deforested_area</span>  <span class="op">~</span> <span class="va">buildings</span> <span class="op">+</span> <span class="va">slope</span> <span class="op">+</span> <span class="va">flii_2016</span>,</span>
 <span>     <span class="va">hu</span> <span class="op">~</span> <span class="va">elevation</span> <span class="op">+</span> <span class="va">market</span><span class="op">)</span>,</span>
 <span>  data <span class="op">=</span> <span class="va">regre_table</span>,</span>
-<span>  family <span class="op">=</span> <span class="fu"><a href="https://paulbuerkner.com/brms/reference/brmsfamily.html">hurdle_gamma</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span>, link_hu <span class="op">=</span> <span class="st">"logit"</span><span class="op">)</span>, <span class="co">#hurdle_lognormal(),</span></span>
+<span>  family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/brms/man/brmsfamily.html">hurdle_gamma</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span>, link_hu <span class="op">=</span> <span class="st">"logit"</span><span class="op">)</span>, <span class="co">#hurdle_lognormal(),</span></span>
 <span>  chains <span class="op">=</span> <span class="va">CHAINS</span>, iter <span class="op">=</span> <span class="va">ITER</span>, warmup <span class="op">=</span> <span class="va">WARMUP</span>, seed <span class="op">=</span> <span class="va">BAYES_SEED</span>,</span>
 <span>  silent <span class="op">=</span> <span class="fl">2</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/pkg/generics/man/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span></span>
 <span><span class="co">#&gt; # A tibble: 7 × 8</span></span>
 <span><span class="co">#&gt;   effect component group term             estimate std.error  conf.low conf.high</span></span>
 <span><span class="co">#&gt;   &lt;chr&gt;  &lt;chr&gt;     &lt;lgl&gt; &lt;chr&gt;               &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;</span></span>
@@ -716,11 +714,11 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 <span><span class="co">#&gt; 6 fixed  cond      NA    hu_elevation    0.00810   0.00109    0.00604    1.03e-2</span></span>
 <span><span class="co">#&gt; 7 fixed  cond      NA    hu_market      -0.0000896 0.0000204 -0.000131  -5.10e-5</span></span>
 <span></span>
-<span><span class="va">hurdle_intercept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
+<span><span class="va">hurdle_intercept</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/generics/man/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html">filter</a></span><span class="op">(</span><span class="va">term</span> <span class="op">==</span> <span class="st">"hu_(Intercept)"</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html">pull</a></span><span class="op">(</span><span class="va">estimate</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">hurdle_lifeexp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://generics.r-lib.org/reference/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
+<span><span class="va">hurdle_lifeexp</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/generics/man/tidy.html">tidy</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html">filter</a></span><span class="op">(</span><span class="va">term</span> <span class="op">==</span> <span class="st">"hu_elevation"</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/pull.html">pull</a></span><span class="op">(</span><span class="va">estimate</span><span class="op">)</span></span>
 <span></span>
@@ -751,7 +749,7 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 <p>Slope and number of buildings are the most important for the intensity of deforestation and elevation and distance to market are important for a positive (1-0) deforestation.</p>
 <section id="display-conditional-effects" class="level4"><h4 class="anchored" data-anchor-id="display-conditional-effects">Display conditional effects</h4>
 <div class="cell">
-<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://paulbuerkner.com/brms/reference/conditional_effects.brmsfit.html">conditional_effects</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"buildings"</span>, <span class="st">"slope"</span>, <span class="st">"flii_2016"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/brms/man/conditional_effects.brmsfit.html">conditional_effects</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html">c</a></span><span class="op">(</span><span class="st">"buildings"</span>, <span class="st">"slope"</span>, <span class="st">"flii_2016"</span><span class="op">)</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output-display">
 <div>
 <figure class="figure"><p><a href="index_files/figure-html/unnamed-chunk-4-1.png" class="lightbox" data-gallery="quarto-lightbox-gallery-5"><img src="index_files/figure-html/unnamed-chunk-4-1.png" class="img-fluid figure-img"></a></p>
@@ -770,7 +768,7 @@ y_i &amp;\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\
 </figure>
 </div>
 </div>
-<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://paulbuerkner.com/brms/reference/conditional_effects.brmsfit.html">conditional_effects</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span>, dpar <span class="op">=</span> <span class="st">"hu"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/pkg/brms/man/conditional_effects.brmsfit.html">conditional_effects</a></span><span class="op">(</span><span class="va">model_def_hurdle_BuildSlope</span>, dpar <span class="op">=</span> <span class="st">"hu"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details><div class="cell-output-display">
 <div>
 <figure class="figure"><p><a href="index_files/figure-html/unnamed-chunk-4-4.png" class="lightbox" data-gallery="quarto-lightbox-gallery-8"><img src="index_files/figure-html/unnamed-chunk-4-4.png" class="img-fluid figure-img"></a></p>
