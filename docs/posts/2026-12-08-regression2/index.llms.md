@@ -404,9 +404,9 @@ loo_nonspatial <- loo(model_def_hurdle_BuildSlope)
 loo_compare(loo_spatial, loo_nonspatial)
 #>                            model elpd_diff se_diff p_worse diag_diff
 #>  model_def_hurdle_BuildSlope_CAR       0.0     0.0      NA          
-#>      model_def_hurdle_BuildSlope    -211.6    13.4    1.00          
+#>      model_def_hurdle_BuildSlope    -213.4    13.4    1.00          
 #>         diag_elpd
-#>  584 k_psis > 0.7
+#>  566 k_psis > 0.7
 #> 
 ```
 
@@ -479,6 +479,72 @@ Code
 # y_map | h_map
 ```
 
+### Spatial prediction
+
+Code
+
+``` downlit
+# 1. Predict overall expected value E(Y) = (1 - P(Y = 0)) * E(Y | Y > 0)
+pred_overall <- fitted(model_def_hurdle_BuildSlope_CAR) |> 
+  as.data.frame() |> 
+  rename(
+    pred_mean = Estimate,
+    pred_sd   = Est.Error,
+    pred_low  = Q2.5,
+    pred_high = Q97.5
+  )
+
+# 2. Bind predictions to the sf polygon layer
+polygons_pred <- hexagons_sf %>%
+  bind_cols(pred_overall)
+
+# 3. Map the predicted mean across polygons
+ggplot(polygons_pred) +
+  geom_sf(aes(fill = pred_mean), color = "white", linewidth = 0.2) +
+  scale_fill_viridis_c(option = "magma", name = "Predicted\n Expected m^2") +
+  labs(
+    title = "Predicted Expected Deforestation area (Hurdle Negative Binomial CAR)",
+    subtitle = "Posterior mean combining zero-hurdle and positive-count components"
+  ) +
+  theme_minimal()
+```
+
+[![](index_files/figure-html/unnamed-chunk-8-1.png)](index_files/figure-html/unnamed-chunk-8-1.png)
+
+Code
+
+``` downlit
+# A. Probability of a zero (hu) -> convert to Probability of Occurrence: 1 - hu
+prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
+
+# B. Expected positive count given Y > 0 (mu)
+cond_count <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "mu")[, "Estimate"]
+
+polygons_pred <- polygons_pred %>%
+  mutate(
+    prob_nonzero = 1 - prob_zero,
+    cond_count   = cond_count
+  )
+
+# Map 1: Probability of Occurrence (1 - hu)
+map_hu <- ggplot(polygons_pred) +
+  geom_sf(aes(fill = prob_nonzero), color = "white", linewidth = 0.2) +
+  scale_fill_viridis_c(option = "plasma", limits = c(0, 1), name = "P(Y > 0)") +
+  labs(title = "Predicted Probability of Non-Zero Deforestation") +
+  theme_minimal()
+
+# Map 2: Conditional Positive Count (mu)
+map_mu <- ggplot(polygons_pred) +
+  geom_sf(aes(fill = cond_count), color = "white", linewidth = 0.2) +
+  scale_fill_viridis_c(option = "plasma", name = "E(Y | Y > 0)") +
+  labs(title = "Predicted Conditional Positive Deforested Area") +
+  theme_minimal()
+
+map_hu / map_mu
+```
+
+[![](index_files/figure-html/unnamed-chunk-9-1.png)](index_files/figure-html/unnamed-chunk-9-1.png)
+
 ## Package Citation
 
 Code
@@ -504,7 +570,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-16
+    #>  date     2026-12-17
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
