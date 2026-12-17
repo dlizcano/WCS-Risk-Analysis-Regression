@@ -3,7 +3,7 @@ project:
   output-dir: docs
 
 # Meta
-description-meta: "Gold Mining and Deforestation. Risk Analysis Using Negative Binomial Hurdle Regression Models for Napo River Ecuador"
+description-meta: "Gold Mining and Deforestation. Risk Analysis Using a Bayesian Gamma Hurdle Regression Model for the Napo River in Ecuador"
 author-meta: "Diego Lizcano"
 
 website:
@@ -29,7 +29,7 @@ website:
       # - dataprep.qmd
       # - about.qmd
       - icon: github
-        href: https://github.com/dlizcano
+        href: https://github.com/dlizcano/WCS-Risk-Analysis-Regression
       - icon: twitter
         href: https://twitter.com/dlizcano
       - icon: rss

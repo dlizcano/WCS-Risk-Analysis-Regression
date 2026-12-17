@@ -290,7 +290,7 @@ draws2 <- as.matrix(model_def_hurdle_BuildSlope)
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("buildings",  "slope", "flii_2016"),
+    regex_pars = c("buildings",  "slope", "flii_2016", "elevation", "market"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -412,7 +412,7 @@ loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
 # Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
 fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 
-
+print(fit_list)
 
 ```
 

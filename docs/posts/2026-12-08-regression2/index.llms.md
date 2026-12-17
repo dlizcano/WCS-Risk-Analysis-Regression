@@ -408,18 +408,18 @@ posterior::summarise_draws(
   "rhat", "ess_bulk", "ess_tail"
 ) |> dplyr::arrange(dplyr::desc(rhat))
 #> # A tibble: 1,506 × 4
-#>    variable        rhat ess_bulk ess_tail
-#>    <chr>          <dbl>    <dbl>    <dbl>
-#>  1 b_hu_market     1.05     78.4     218.
-#>  2 b_hu_Intercept  1.04    111.      281.
-#>  3 rcar_hu[696]    1.03    116.      424.
-#>  4 rcar_hu[678]    1.03    134.      442.
-#>  5 rcar_hu[431]    1.03    160.      667.
-#>  6 rcar_hu[44]     1.03    151.      585.
-#>  7 rcar_hu[561]    1.03    149.      479.
-#>  8 rcar_hu[52]     1.03    153.      532.
-#>  9 rcar_hu[697]    1.03    169.      535.
-#> 10 rcar_hu[54]     1.03    174.      725.
+#>    variable     rhat ess_bulk ess_tail
+#>    <chr>       <dbl>    <dbl>    <dbl>
+#>  1 rcar[25]     1.05     83.1     421.
+#>  2 b_hu_market  1.05     68.7     120.
+#>  3 rcar[29]     1.05     88.4     457.
+#>  4 rcar[20]     1.04     91.2     428.
+#>  5 rcar[24]     1.04     96.2     569.
+#>  6 rcar[26]     1.04     92.6     578.
+#>  7 rcar[22]     1.04     93.9     577.
+#>  8 rcar[30]     1.04     93.1     416.
+#>  9 rcar[15]     1.04     94.1     523.
+#> 10 rcar[19]     1.04     94.7     349.
 #> # ℹ 1,496 more rows
 
 # print parameters
@@ -427,13 +427,13 @@ tidy(model_def_hurdle_BuildSlope_CAR)
 #> # A tibble: 7 × 8
 #>   effect component group term              estimate std.error conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>                <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.4        1.27      8.77e+0 13.8     
-#> 2 fixed  cond      NA    hu_(Intercept) -16.4        6.50     -3.09e+1 -5.12    
-#> 3 fixed  cond      NA    buildings       -0.0158     0.00937  -3.31e-2  0.00375 
-#> 4 fixed  cond      NA    slope           -0.159      0.0671   -2.91e-1 -0.0304  
-#> 5 fixed  cond      NA    flii_2016        0.0369     0.163    -2.63e-1  0.376   
-#> 6 fixed  cond      NA    hu_elevation     0.0396     0.0112    2.24e-2  0.0654  
-#> 7 fixed  cond      NA    hu_market       -0.0000341  0.000321 -6.88e-4  0.000572
+#> 1 fixed  cond      NA    (Intercept)     11.5        1.21      8.99e+0 13.7     
+#> 2 fixed  cond      NA    hu_(Intercept) -16.4        6.26     -3.01e+1 -4.70    
+#> 3 fixed  cond      NA    buildings       -0.0164     0.00940  -3.43e-2  0.00295 
+#> 4 fixed  cond      NA    slope           -0.157      0.0673   -2.91e-1 -0.0331  
+#> 5 fixed  cond      NA    flii_2016        0.0319     0.159    -2.65e-1  0.364   
+#> 6 fixed  cond      NA    hu_elevation     0.0399     0.0108    2.15e-2  0.0642  
+#> 7 fixed  cond      NA    hu_market       -0.0000483  0.000326 -7.35e-4  0.000613
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -441,15 +441,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    98360.00     | 6419.11 – 946030.39 |
+|  Intercept   |    97774.98     | 7986.83 – 872003.44 |
 | hu_Intercept |      0.00       |     0.00 – 0.01     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
-|    slope     |      0.85       |     0.75 – 0.97     |
-|  flii_2016   |      1.03       |     0.77 – 1.46     |
+|    slope     |      0.86       |     0.75 – 0.97     |
+|  flii_2016   |      1.03       |     0.77 – 1.44     |
 | hu_elevation |      1.04       |     1.02 – 1.07     |
 |  hu_market   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.446      |                     |
+|   R² Bayes   |      0.441      |                     |
 
 Code
 
@@ -514,6 +514,11 @@ loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
 
 # Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
 fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
+
+print(fit_list)
+#>           model elpd_diff se_diff p_worse diag_diff diag_elpd
+#>     loo_spatial       0.0     0.0      NA                    
+#>  loo_nonspatial    -251.0    12.8    1.00
 ```
 
 The top row (elpd_diff = 0.0) is the higher-ranked model. The spatial model performs better.
