@@ -398,41 +398,45 @@ Check the convergence table above before interpreting the random effects: max Rh
 
 ### Is the hurdle justified? Compare with single-part alternatives
 
-The hurdle is defensible on process grounds (zero-dominated response + two distinct processes), but to check that it is also *statistically preferred* we compare it against single-model alternatives that can also accommodate zeros. Note that a plain Gamma GLM is **not** a valid competitor here: the response contains structural zeros and `brms::Gamma()` requires y > 0. The appropriate one-part competitors are a **zero-inflated Gamma (ZAGA)** — a point mass at zero plus a Gamma — and a **Tweedie** (compound Poisson-Gamma, which also has a point mass at zero).
+The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y > 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
+
+`brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run in **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie.
 
 ```{r family-compare}
-# Fit single-model alternatives on the same fixed effects as the non-spatial
-# hurdle, so the comparison isolates the distributional structure.
+library(gamlss)
 
-# 1. Zero-inflated Gamma (ZAGA): single model with a zero-inflation component
-model_zaga <- brm(
-  bf(deforested_area ~ buildings + slope + flii_2016,
-     zi ~ elevation + market),
-  data = regre_table,
-  family = zero_inflated_gamma(link = "log", link_zi = "logit"),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
-  silent = 2
-)
-
-# 2. Tweedie: single distribution with a point mass at zero (no separate part)
-model_tweedie <- brm(
+# Two-part: zero-adjusted Gamma (point mass at zero + Gamma).
+# nu is the probability of a zero, modelled with the same access covariates
+# used in the hurdle part of the brms model (elevation + market).
+m_zaga <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
+  sigma.formula = ~ 1,
+  nu.formula    = ~ elevation + market,
+  family = ZAGA,
   data = regre_table,
-  family = Tweedie(link = "log"),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
-  silent = 2
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
 )
 
-# 3. Compare families by predictive fit (WAIC, consistent with the spatial
-#    comparison below). Same response, so elpd is directly comparable.
-m_hurdle  <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
-m_zaga    <- add_criterion(model_zaga,                 c("loo", "waic"))
-m_tweedie <- add_criterion(model_tweedie,              c("loo", "waic"))
+# Single-part: Tweedie (compound Poisson-Gamma; one distribution with a point
+# mass at zero). TF() is the gamlss Tweedie family. The power is fixed at 1.5
+# (a standard compound Poisson-Gamma value) because estimating it (nu) is
+# numerically unstable; set nu.fix = FALSE if you want to estimate it.
+m_tweedie <- gamlss(
+  deforested_area ~ buildings + slope + flii_2016,
+  sigma.formula = ~ 1,
+  family = TF(mu.link = "log"),
+  data = regre_table,
+  control = gamlss.control(n.cyc = 100, trace = FALSE),
+  nu.start = 1.5, nu.fix = TRUE
+)
 
-loo_compare(m_hurdle, m_zaga, m_tweedie, criterion = "waic")
+# Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
+# component is warranted and the hurdle structure is justified; if the
+# single-part Tweedie ties or wins, the simpler model should be preferred.
+AIC(m_zaga, m_tweedie)
 ```
 
-Read the ranking below: the model with the highest elpd (lowest WAIC) is the best-supported family. If the hurdle ranks at or near the top, the two-part structure is justified; if ZAGA or Tweedie ties or wins, the simpler one-part model should be preferred on parsimony. In all cases the final reported model remains the **spatial hurdle-Gamma**.
+Read the AIC table: the model with the lower AIC is the better-supported family. If ZAGA wins, the extra zero component is supported and the hurdle structure is justified; if the Tweedie ties or wins, the simpler single-part model should be preferred. In all cases the final reported model remains the **spatial hurdle-Gamma** (brms).
 
 ### Compare spatial and non-spatial
 
