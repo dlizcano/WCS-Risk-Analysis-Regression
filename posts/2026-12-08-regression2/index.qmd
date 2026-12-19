@@ -27,6 +27,8 @@ library(quarto) # R Interface to 'Quarto' Markdown Publishing System
 library(styler) # Non-Invasive Pretty Printing of R Code
 ```
 
+**Where this fits.** This final post turns the predictors identified in [Finding the best predictors](../2026-12-07-regression1/) into the full model. It explains why a two-part (hurdle) model suits a response with many zeros, fits a Bayesian hurdle-Gamma model, adds spatial random effects so that neighbouring hexagons inform one another, checks that the hurdle is statistically justified against a simpler alternative, and maps predicted deforestation risk.
+
 ## Load packages 📦
 
 First we load some R packages
@@ -141,27 +143,26 @@ hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
 
 ## Hurdle regression model
 
-For deforestation it is possible to have the outcome be zero (no deforestation) or a positive number (deforested area). In this case we can build a model that accommodates the zero and positive outcome considering a combination of two likelihoods, one to model the occurrence and another to model the amount. The advantage of having this two-part model is that we can model the probability of deforestation and the deforested area (amount) separately. It may be the case that some terms in each part can be shared.
+Most hexagons have no mining at all, and those that do vary widely in how much forest was cleared. A **hurdle model** handles this in two steps: it first models whether deforestation occurs (yes/no), then models how much area is cleared given that it occurs. This lets different factors drive each step, and stops a single model being dominated by the many zeros.
 
-A hurdle regression model is a two-part statistical model used when the data has lots of zeros, modeling whether a non-zero outcome happens in one step and how large that outcome is in a second step.
+- **Zero part (`hu`)**: a logistic model for the probability that a hexagon has no deforestation (the “hurdle”). A positive coefficient means a *higher* probability of zero — that is, a lower chance of being mined.
+- **Positive part**: a Gamma model for the amount of deforested area, fitted only to hexagons where deforestation occurred.
 
-How the Two Parts Work:
-
-- Hurdle (zero vs. positive) part: A binary model—usually logistic regression—predicts the probability of clearing the "hurdle" (getting a positive count rather than zero). A positive coefficient here means a higher chance of a non-zero outcome (fewer zeros), in other words higher chance of no deforestation.
-
-- Count (positive) part: A zero-truncated count model—typically truncated Poisson, truncated negative binomial or gamma that models the size of the outcome only for observations that crossed the hurdle (deforestation (count) \> 0).
+::: {.callout-note}
+**How to read the results.** Coefficients are on the log scale. In the positive part, `exp(coefficient)` is a ratio: 1.0 means no effect and values below 1 mean less deforested area. In the zero part, the coefficient describes how the probability of *no deforestation* changes. We treat a factor as supported when its 95% credible interval excludes zero.
+:::
 
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle-Gamma regression model using the R package `brm`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
+Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
 :::
 
 ### Intercept-only hurdle model
 
 Let's use the covariates we found to be the best predictors in the previous step.
 
-hurdle_gamma(link = "log", link_hu = "logit")
+We use the `hurdle_gamma()` family, with a log link for the positive part and a logit link for the zero part.
 
 The model algebra:
 
@@ -224,7 +225,7 @@ mcmc_intervals(
 
 ```
 
-Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and roads coefficients are negative but its interval includes zero, so its effects are inconclusive.
+The number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and road coefficients are negative, but their intervals include zero, so their effects are inconclusive.
 
 We can make a histogram of predicted draws from the model
 
@@ -253,7 +254,7 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
-For this step we removed distance to roads since it was not important at the previous step. We keep flii_2016.
+In this step we removed road distance because it was not important in the previous step, and kept FLII 2016.
 
 The model algebra:
 
@@ -263,7 +264,7 @@ $$\begin{aligned}
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
 \end{aligned}$$
 
-where $\text{logit}(\pi_i)$ is the formula for the probability of zero (probability of not deforesting), and $\log(\mu_i)$ is a formula for the mean of the count response (deforested mean area).
+where $\text{logit}(\pi_i)$ models the probability of zero (no deforestation) and $\log(\mu_i)$ models the mean deforested area when deforestation occurs.
 
 ```{r}
 model_def_hurdle_BuildSlope <- brm(
@@ -310,22 +311,22 @@ mcmc_intervals(
 
 ```
 
-Slope and number of public buildings are the most important for the intensity of deforestation and elevation and distance to market are important for probability of zero (0) deforestation.
+Slope and the number of public buildings matter most for the intensity of deforestation, while elevation and distance to markets matter for the probability of zero deforestation.
 
 #### Display conditional effects
 
-Function `conditonal_effects()` will plot predicted values of specific coefficients while holding all other variables constant, and it converts the results to their original scales.
+`conditional_effects()` plots the predicted values for one coefficient while holding the others constant, and back-transforms them to the original scale.
 
 ```{r}
 conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
 
-> hu at the **y axis** of the last two plots should be interpreted as probability of seen zero deforestation.
+> On the y-axis of the last two plots, `hu` is the probability of zero deforestation.
 
 ### Hurdle model with spatial autocorrelation
 
-Spatial CAR on both; count and binary (hurdle) parts
+We add spatial random effects (a conditional autoregressive, CAR, term) to both the area and the zero parts.
 
 ```{r}
 # 1. Create binary adjacency matrix from an sf polygon object (polygons_sf)
@@ -405,7 +406,7 @@ geom_vline(xintercept = 0, linetype = "dashed")
 
 ```
 
-The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
+Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is mined at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence. The Forest Landscape Integrity Index (FLII 2016) and distance to markets are inconclusive and do not act as reliable drivers of deforestation in the spatial model.
 
 
 ### Is the hurdle justified? Compare with single-part alternatives
@@ -414,7 +415,7 @@ The hurdle is defensible on process grounds (zero-dominated response plus two di
 
 Unfortunately `brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run using the package **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie model.
 
-This part is not a Bayesian regression, it is uses a (penalised) likelihood fitting algorithm where we compare a hurdle regression Vs. a simpler model (a Tweedie regression) to find if hurdle is better.
+This part is not a Bayesian fit: it uses a (penalised) likelihood algorithm to compare a hurdle model with a simpler Tweedie model and check whether the hurdle is better.
 
 ```{r family-compare}
 library(gamlss)
@@ -450,7 +451,7 @@ m_tweedie <- gamlss(
 DT::datatable(AIC(m_hurdle_zaga, m_tweedie))
 ```
 
-> The model with the lower AIC is the better-supported family. *The m_hurdle_zaga* won, so the extra zero component was supported and the hurdle structure is statistically justified and better than a simpler model.
+> The model with the lower AIC is the better-supported family. The zero-adjusted (two-part) model, `m_hurdle_zaga`, had the lower AIC, so the extra zero component is supported and the hurdle structure is statistically justified over a simpler single-part model.
 
 ### Compare spatial and non-spatial
 
@@ -477,7 +478,7 @@ print(fit_list)
 
 ```
 
-The top row (elpd_diff = 0.0) is the higher-ranked model. The spatial model performs better.
+The top row (elpd_diff = 0.0) is the higher-ranked model; the spatial model performs better.
 
 ### Plot the spatial effect
 
@@ -517,7 +518,7 @@ y_map <- ggplot(polygons_plot) +
     low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
     name = "Spatial Effect\n(Log Scale)"
   ) +
-  labs(title = "Posterior Mean Spatial Random Effect (Count Component)") +
+  labs(title = "Posterior Mean Spatial Random Effect (Area Component)") +
   theme_minimal()
 
 # 4. Map the spatial effect (example for the hu component)
@@ -527,7 +528,7 @@ h_map <- ggplot(polygons_plot) +
     low = "#2166AC", mid = "white", high = "#B2182B", midpoint = 0,
     name = "Spatial Effect\n(Log Scale)"
   ) +
-  labs(title = "Posterior Mean Spatial Random Effect (hu Component)") +
+  labs(title = "Posterior Mean Spatial Random Effect (Zero/Hurdle Component)") +
   theme_minimal()
 
 # Plot both maps
@@ -561,7 +562,7 @@ ggplot(polygons_pred) +
   scale_fill_viridis_c(option = "magma", name = "Predicted\n Expected m^2") +
   labs(
     title = "Predicted Expected Deforestation Area (Hurdle-Gamma CAR)",
-    subtitle = "Posterior mean combining zero-hurdle and positive-count components"
+    subtitle = "Posterior mean combining the zero-hurdle and positive-area components"
   ) +
   theme_minimal()
 ```
@@ -572,7 +573,7 @@ ggplot(polygons_pred) +
 # A. Probability of a zero (hu) -> convert to Probability of Occurrence: 1 - hu
 prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
 
-# B. Expected positive count given Y > 0 (mu)
+# B. Expected positive area given Y > 0 (mu)
 cond_count <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "mu")[, "Estimate"]
 
 polygons_pred <- polygons_pred %>%
@@ -602,7 +603,7 @@ map_hu / map_mu
 
 #### interactive map 🗺 
 
-Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining zero-hurdle and positive-count components. 
+Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining the zero-hurdle and positive-area components. 
 
 ```{r}
 # interactive map 🗺 
@@ -651,7 +652,7 @@ pkgs
 
 ```
 
-## Sesion info
+## Session info
 
 <details>
 

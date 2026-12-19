@@ -1,7 +1,7 @@
 ---
-title: 'Data Preparation to extracting covariates for the regression analyses'
+title: 'Data preparation: extracting covariates for the regression analysis'
 subtitle: "👨💻 Preparing the spatial data"
-description: "Workflow from mapping data to extract the relevent info per hexagon"
+description: "Workflow from mapping data to extracting the relevant information for each hexagon"
 author: 
   - name: 'Diego J. Lizcano'
     orcid: 0000-0002-9648-0576
@@ -27,9 +27,28 @@ library(quarto) # R Interface to 'Quarto' Markdown Publishing System
 library(styler) # Non-Invasive Pretty Printing of R Code
 ```
 
-These methods specifically pertain to the explanation of how each variable used on the final model was constructed and what packages and functions in R were used to extract these variables. This section is for those who would like to replicate the data extraction methods used in these analyses in the future.
+**Where this fits.** This first post builds the dataset used in the rest of the analysis. It explains how each variable in the final model was constructed, and which R packages and functions were used to extract it, so that the workflow can be reproduced. The output is a single table with one row per 100-ha hexagon and one column per covariate; the next post ([Finding the best predictors](../2026-12-07-regression1/)) narrows that table down to the strongest predictors.
 
-The table below lists the variables, how they were measured/coded, how they are labeled in the shared database/shapefile, what specific geospatial methods were used to extract them, and from which data source.
+The table below summarizes each variable: what it measures, its data source and year, and its role in the final model.
+
+| Variable | What it measures | Source (year) | Role in the model |
+|---|---|---|---|
+| Deforested area | Forest area cleared by mining per hexagon (m²) | MAAP (2026) | Response |
+| Elevation | Height above sea level (m) | SRTM DEM | In final model |
+| Slope | Terrain steepness (°) | Derived from DEM | In final model |
+| Aspect | Terrain orientation (°) | Derived from DEM | Screened out (collinear) |
+| Roughness | Terrain ruggedness | Derived from DEM | Screened out (collinear) |
+| Tree cover | Percent tree cover before disturbance (2010) | MODIS MOD44B | Candidate, not retained |
+| Forest integrity (FLII) | How intact the forest was (2016) | FLII | In final model |
+| Population density | People per 100 m × 100 m cell (2026) | Population raster | Candidate, not retained |
+| Distance to urban areas | Proximity to mapped urban infrastructure | MapBiomas (2024) | Candidate, not retained |
+| Distance to rivers | Proximity to watercourses (single and double lines) | IGM (2025) | Candidate, not retained |
+| Distance to roads | Proximity to roads | OSM (2026) | Candidate, not retained |
+| Distance to markets | Proximity to markets | OSM (2026) | In final model |
+| Distance to fuel stations | Proximity to gas stations | OSM (2026) | Candidate, not retained |
+| Public buildings | Number of public buildings inside the hexagon | OSM (2026) | In final model |
+
+*“Screened out (collinear)” means the variable was dropped before modelling because it duplicated another variable; “candidate, not retained” means it was tested but not selected in the final model.*
 
 ## Load packages 📦
 
@@ -88,23 +107,23 @@ pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-
 
 ```
 
-We have uploaded:
+We used the following layers:
 
-- Deforestation by alluvial mining.\
-- Area of interest: 4 Napo river basins plus C Sector\
-- Hexagons of 100 hectares each are our unit of analysis.\
-- Urban areas, mainly infrastructure mapped by MapBiomas.\
-- Rivers: we have single line and 2 line rivers.\
-- Populated points from Google (not very good!).\
-- Gas and Market Points. From Open Street Map.\
-- Roads from OSM.\
-- Buildings from OSM.\
-- Protected Areas by WDPCA.\
-- Population density (mean by 100\^2 m).
+- Deforestation by alluvial mining.
+- Area of interest: four Napo river basins plus sector C.
+- Hexagons of 100 hectares each (our unit of analysis).
+- Urban areas, mainly infrastructure mapped by MapBiomas.
+- Rivers: single-line and double-line layers.
+- Populated places from Google (of limited quality).
+- Fuel stations and markets from OpenStreetMap.
+- Roads from OpenStreetMap.
+- Buildings from OpenStreetMap.
+- Protected areas from WDPCA.
+- Population density, as the mean over 100 m × 100 m cells.
 
 ```{r eval=FALSE, echo=FALSE}
 
-#### Lets make a simple map 🗺
+#### Let's make a simple map 🗺
 ##### Plot basic map
 
 tm_shape(area) +
@@ -156,7 +175,7 @@ tm_shape(road) +
 
 ```
 
-### Lets make a simple and interactive map 🗺
+### Let's make a simple and interactive map 🗺
 
 ```{r map2}
 
@@ -196,11 +215,11 @@ m
 
 ```
 
-> Deforest in red is deforestation by alluvial mining.
+> Red shows deforestation by alluvial mining.
 
 ## Get elevation and derived terrain 📡
 
-The elevation was obtained as a digital elevation model (DEM) by `get_elev_raster` and from this we calculated the derived maps slope, aspect, and roughness.
+Elevation came from a digital elevation model (DEM) downloaded with `get_elev_raster`; from it we derived slope, aspect, and roughness maps.
 
 ```{r elev}
 
@@ -327,13 +346,13 @@ raster_df <- reduce(df_list, left_join, by = "ID")
 
 ```
 
-::: callout-important
-Predicting mining with percent tree cover and Forest Landscape Integrity Index (FLII) means part of the "forest loss" is the outcome itself — so the there is a strong tree cover effect which is partly circular argument. Unless we use a pre-disturbance baselines (e.g. 2010–2015), this is a correlate/nowcast, not a causal explanation that must be explicitly framed.
+::: {.callout-important}
+Using percent tree cover and the Forest Landscape Integrity Index (FLII) to predict mining risks circular reasoning: part of the “forest loss” is the outcome itself, so a strong tree-cover effect is partly the deforestation we are trying to explain. Unless we use pre-disturbance baselines (for example, 2010–2015), the model describes a correlation or a present-day snapshot, not a causal explanation — and this must be stated explicitly.
 :::
 
 Here we use **FLII from 2016** and **percent tree cover from 2010** as covariates. Forest Landscape Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php).
 
-We used as covariates also the elevation, slope, roughness and aspect. We plotted the maps using `tmap`.
+We also used elevation, slope, roughness, and aspect as covariates, and plotted the maps with `tmap`.
 
 ## Get some data from Open Street Map (OSM)
 
@@ -384,11 +403,11 @@ public_building_polygons <- oe_get(
 
 ## Organize the data 🗃️
 
-Using the function `terra::extract()` we got the covariate value and added those to a table.
+Using `terra::extract()`, we obtained each covariate value and added it to the table.
 
-We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
+We overlay the 100-hectare hexagons (1 km²) on each covariate layer to get one value per hexagon: a mean distance, a presence/absence flag, or a count.
 
-We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads -
+For gas stations, markets, urban areas, rivers, roads, and public buildings, we converted the layers to distances (in metres) and took the mean distance within each hexagon.
 
 ```{r organize}
 
@@ -501,7 +520,7 @@ rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean,
 
 ### Overlap deforestation and hexagons get deforested area (m\^2) per hexagon 🛠️
 
-We calculated the percentage of hexagon (100 ha) deforested, and the total area deforested per hexagon in m\^2.
+For each 100-ha hexagon we calculated the deforested percentage and the total deforested area in m².
 
 ```{r deforest}
 
@@ -571,7 +590,7 @@ mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area b
 
 ```
 
-> Deforested area by mining in Hexagons is our response variable.
+> The deforested area per hexagon is our response variable.
 
 ## Add all covariates to a single table 🔢
 
@@ -594,7 +613,7 @@ pkgs
 
 ```
 
-## Sesion info
+## Session info
 
 <details>
 
