@@ -1,7 +1,7 @@
 ---
 title: 'Finding the best predictors'
 subtitle: "👨💻 Regression analysis"
-description: "Workflow from covariates table to select the best predictors for deforestation area by mining"
+description: "Workflow from the covariate table to selecting the best predictors of mining-related deforestation area"
 author: 
   - name: 'Diego J. Lizcano'
     orcid: 0000-0002-9648-0576
@@ -26,6 +26,8 @@ bibliography: C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-regression
 library(quarto) # R Interface to 'Quarto' Markdown Publishing System
 library(styler) # Non-Invasive Pretty Printing of R Code
 ```
+
+**Where this fits.** This post starts from the covariate table built in [Data preparation](../2026-12-07-dataprep/) and narrows it down to the strongest predictors of mined deforested area. We screen correlated variables, compare candidate distributions (Gamma, log-normal, and zero-inflated Beta), run multimodel selection, and end with a first two-part view: how much area is deforested, and whether deforestation occurs at all. The next post ([Bayesian hurdle regression](../2026-12-08-regression2/)) turns these findings into a Bayesian hurdle model with spatial effects.
 
 ## Load packages 📦
 
@@ -153,21 +155,19 @@ corrplot::corrplot(
   diag = FALSE
 )
 ```
-pub_building is distance.  
+`pub_building` is a distance; `buildings` is a count per hexagon.  
 
-buildings is number per hexagon.  
-
-#### Higly correlated: 
+#### Highly correlated variables:
 
 ```{r}
 print(correlated_pairs[order(-abs(correlated_pairs$r)), ])
 ```
 
-Lets remove roughness and deforestation_percent 
+Let's remove roughness and deforestation_percent, because each duplicates another variable (roughness closely mirrors slope, and the percentage is a rescaled version of the area). 
 
 ## Distribution of deforestation area by mining on 100 ha hexagons
 
-Lets find the best statistical distribution to describe the data.
+Let's find the statistical distribution that best describes the data.
 
 ```{r}
 # Use the Johnson color palette
@@ -229,8 +229,7 @@ plot_dist_unlogged
 plot_dist_logged
 ```
 
-The deforested area resemble a Gamma, Log-normal or a Zero-Inflated Beta model... 
-Lets test for each distribution on the continuous subset of deforested area.
+The deforested area resembles a Gamma, log-normal, or zero-inflated Beta distribution. Let's test each one, first on the continuous (> 0) subset.
 
 ```{r}
 
@@ -294,12 +293,12 @@ plot(simulateResiduals(m_lognorm))
 ```{r}
 plot(simulateResiduals(m_zib))
 ```
-Notice Zero-Inflated Beta was fitted on the whole data set and uses as zero inflated constant (~1). All distributions were fitted using: buildings + slope + road as covariates. 
+Note that the zero-inflated Beta was fitted to the whole dataset with a constant zero-inflation term (~1). All three distributions used the same covariates: buildings + slope + road.
 
 
 
 ::: {.callout-tip appearance="simple"}
-The best distribution fit for deforested area is Gamma distribution 
+The Gamma distribution is the best fit for the deforested area.
 :::
 
 
@@ -309,11 +308,11 @@ The best distribution fit for deforested area is Gamma distribution
 
 Information-theoretic approaches provide methods for model selection and multi-model inference that differ quite a bit from more traditional methods based on null hypothesis testing (e.g., Anderson, 2008; Burnham & Anderson, 2002). These methods can also be used in the meta-analytic context when model fitting is based on likelihood methods.
 
-We will now examine the fit and plausibility of various models, focusing on models that contain none, one, and up to 15 of these possible predictors covariates.
+We now compare candidate models using information-theoretic selection with AICc, the Akaike Information Criterion corrected for small samples.
 
-With level = 1, we stick to models with main effects only. This implies that there are $2^15$ = 32768 possible models in the candidate set to consider. Since we want to keep the results for all these models (the default is to only keep up to 100 model fits), We set confsetsize=32768.
+We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 14 + 91 = 105 models, not the full 2^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
 
-With crit=“AICc”, we select the Akaike Information Criterion corrected by small sample size, in this case: the AICc that we would like to compute for each model and that should be used for model selection and multimodel inference.
+We rank the models by AICc and average the best-supported ones to judge how consistently each covariate is selected.
 
 ```{r}
 dat_table <- regre_table |>
@@ -333,7 +332,7 @@ full <- glm(deforested_area ~ .,
   na.action = "na.fail"
 )
 
-# Now we can fit all 32768 models and examine those models whose AICc value is no more than 2 units away from that of the best model with:
+# Fit the 105 candidate models and inspect those whose AICc is within 2 units of the best model:
 
 
 res <- MuMIn::dredge(full,
@@ -349,13 +348,13 @@ summary(MuMIn::model.avg(res))
 plot(res)
 ```
 
-The graph shows the number of times the covariate was selected in each of the 32768 models.  
+The graph shows how often each covariate was selected across the candidate models.  
 
-At the end the most selected covariates were: Slope, roads, and buildings (number). Contrary to the expected distance to river 1 and distance to river 2 were not good predictors of deforestation area.
+The most frequently selected covariates were slope, roads, and number of buildings. Contrary to expectation, distance to river 1 and distance to river 2 were not good predictors of deforested area.
 
 
 
-### Now we refit best model
+### Refitting the best model
 
 ```{r}
 # 8. Refit best  model
@@ -400,7 +399,7 @@ modelplot(z1, coef_omit = "Intercept") +
 
 
 ```{r eval=FALSE, echo=FALSE}
-### Lets see the trends
+### Let's see the trends
 visreg::visreg(z1,
   xvar = c("buildings", "slope"),
   trans = exp,
@@ -408,7 +407,7 @@ visreg::visreg(z1,
 )
 ```
 
-### A GLM global model including more good performing covariates 
+### A global GLM with the better-performing covariates 
 
 ```{r}
 global <- glm(
@@ -467,9 +466,9 @@ visreg::visreg2d(z2, "slope", "flii_2016")
 ```
 
 
-### Lets try a stepwise model selection by AIC
+### Stepwise model selection by AIC
 
-Let’s try analyzing the data using stepAIC() from the MASS package instead. Despite its name the method is not carrying out stepwise multiple regression. Rather, it is using a *stepwise search strategy* to hopefully find the “best” model (the model minimizing the AIC score) given certain restrictions (k= 2 gives the genuine AIC).
+Let's analyse the data with `stepAIC()` from MASS. Despite its name, it does not perform classical stepwise regression; it runs a stepwise search to find the model that minimizes AIC (with k = 2, the genuine AIC).
 
 ```{r}
 z3 <- MASS::stepAIC(full, direction = "both", k = 2)
@@ -484,9 +483,9 @@ plot_model(z3, vline.color = "green", type = "std")
 
 
 
-## Which model is be the best?
+## Which model is the best?
 
-### Lets compare the models by performance
+### Comparing models by performance
 
 Using several "indicators"
 
@@ -510,9 +509,8 @@ plot(result)
 
 
 ::: {.callout-tip appearance="simple"}
-## The best performing model
-It was: z3 = deforested_area ~ buildings + road + slope + flii_2016, 
-    family = Gamma(link = "log") 
+## The best-performing model
+The best model was `z3`: `deforested_area ~ buildings + road + slope + flii_2016`, with a Gamma distribution and a log link.
 :::
 
 With the model algebra equation:
@@ -538,7 +536,7 @@ visreg::visreg(z3,
 
 ## Logistic part
 
-Lets try a similar approach for the logistic part of the model. In this case we want to find the best predictors for presence absence of deforestation.
+We now apply a similar approach to the occurrence part of the model: finding the best predictors of whether deforestation is present or absent.
 
 ```{r}
 logistic_table <- regre_table |> select(
@@ -584,7 +582,7 @@ modelplot(z5, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-Elevation and distance to markets were the best predictors for the logistic part (presence-absence of deforestation).
+Elevation and distance to markets were the best predictors of the occurrence (presence/absence) part.
 
 ## Package Citation
 
@@ -593,7 +591,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") # knitr::kable(pkgs)
 pkgs
 ```
 
-## Sesion info
+## Session info
 
 <details>
 

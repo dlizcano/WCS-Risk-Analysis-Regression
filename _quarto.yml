@@ -3,22 +3,22 @@ project:
   output-dir: docs
 
 # Meta
-description-meta: "Gold Mining and Deforestation. Risk Analysis Using a Bayesian Gamma Hurdle Regression Model for the Napo River in Ecuador"
+description-meta: "Gold mining and deforestation: a risk analysis using a Bayesian hurdle-Gamma regression model for the Napo River basin, Ecuador"
 author-meta: "Diego Lizcano"
 
 website:
 #  google-analytics:
 #    tracking-id: "G-2XMZ0PKMPK" # Replace with your own actual GA4 tracking ID
 #    anonymize-ip: true
-  title: "Gold Mining and Deforestation. Risk Analysis"
+  title: "Gold Mining and Deforestation: A Risk Analysis"
   llms-txt: true # add llms.txt to the site
   site-url: "https://dlizcano.github.io/cameratrap"
   favicon: favicon.png
-  description: "GIS | Spatial Model | Data visualization | R enthousiast"
+  description: "GIS | Spatial models | Data visualization | R enthusiast"
   cookie-consent: false
   twitter-card: true
   open-graph:
-    site-name: "Gold Mining and Deforestation. Risk Analysis"
+    site-name: "Gold Mining and Deforestation: A Risk Analysis"
   comments:
     utterances:
       repo: dlizcano/WCS-Risk-Analysis-Regression
