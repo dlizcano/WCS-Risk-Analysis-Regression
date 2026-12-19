@@ -20,7 +20,7 @@ Dec 6, 2026
 
 ![](./posts/2026-12-08-regression2/img/preview.png)
 
-##### Hurdle regression
+##### Bayesian Hurdle regression
 
 Workflow to predict deforestation by mining
 

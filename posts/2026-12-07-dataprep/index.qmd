@@ -61,7 +61,6 @@ mapviewOptions(
 
 ## Load spatial data 🛢️
 
-
 ```{r data, include=TRUE}
 ### y 
 Deforest <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_MAAP_Report_249_Amazon_Mining_Napo/PM001_SUPERFICIE_DEFORESTADA.shp") |> st_zm(drop = TRUE, what = "ZM") # deforestation by alluvial mining
@@ -82,26 +81,26 @@ buildings <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-da
 
 PA <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Protected_Areas/WDPCA_v5_-1386159677785666403.gpkg") |> st_transform(crs(Deforest))
 
+# this part is slow!
 pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Pop_Density/ecu_pop_2026_CN_100m_R2025A_v1.tif") |> project(crs(Deforest))
 
 
 
 ```
 
-We have uploaded:  
+We have uploaded:
 
-- Deforestation by alluvial mining.  
-- Area of interest: 4 Napo river basins plus C Sector  
-- Hexagons of 100 hectares each are our unit of analysis.  
-- Urban areas, mainly infrastructure mapped by MapBiomas.  
-- Rivers: we have single line and 2 line rivers.  
-- Populated points from Google (not very good!).  
-- Gas and Market Points. From Open Street Map.  
-- Roads from OSM.  
-- Buildings from OSM.  
-- Protected Areas by WDPCA.  
-- Population density (mean by 100^2 m).  
-
+- Deforestation by alluvial mining.\
+- Area of interest: 4 Napo river basins plus C Sector\
+- Hexagons of 100 hectares each are our unit of analysis.\
+- Urban areas, mainly infrastructure mapped by MapBiomas.\
+- Rivers: we have single line and 2 line rivers.\
+- Populated points from Google (not very good!).\
+- Gas and Market Points. From Open Street Map.\
+- Roads from OSM.\
+- Buildings from OSM.\
+- Protected Areas by WDPCA.\
+- Population density (mean by 100\^2 m).
 
 ```{r eval=FALSE, echo=FALSE}
 
@@ -157,8 +156,6 @@ tm_shape(road) +
 
 ```
 
-
-
 ### Lets make a simple and interactive map 🗺
 
 ```{r map2}
@@ -166,8 +163,8 @@ tm_shape(road) +
 ################# Mapview
 # Combine several layers with different extents
 m <- mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
-  mapview(road, color = "brown", alpha=0.5) + 
-  # mapview(buildings, color = "gray25", alpha=0.5) + 
+  mapview(road, color = "brown", alpha=0.25) + 
+  mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray") + 
   mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
   mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
   mapview(Deforest, alpha=0.5, color = "red", col.regions="red") +
@@ -199,7 +196,7 @@ m
 
 ```
 
-> Deforest in red is deforestation by alluvial mining. 
+> Deforest in red is deforestation by alluvial mining.
 
 ## Get elevation and derived terrain 📡
 
@@ -330,19 +327,17 @@ raster_df <- reduce(df_list, left_join, by = "ID")
 
 ```
 
-::: {.callout-important}
-Predicting mining with percent tree cover and Forest Landscape Integrity Index (FLII) means part of the "forest loss" is the outcome itself — so the there is a strong tree cover effect which is partly circular argument. Unless we use a pre-disturbance baselines (e.g. 2010–2015), this is a correlate/nowcast, not a causal explanation that must be explicitly framed. 
+::: callout-important
+Predicting mining with percent tree cover and Forest Landscape Integrity Index (FLII) means part of the "forest loss" is the outcome itself — so the there is a strong tree cover effect which is partly circular argument. Unless we use a pre-disturbance baselines (e.g. 2010–2015), this is a correlate/nowcast, not a causal explanation that must be explicitly framed.
 :::
 
-  
+Here we use **FLII from 2016** and **percent tree cover from 2010** as covariates. Forest Landscape Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php).
 
-Here we use **FLII from 2016** and **percent tree cover from 2010** as covariates. Forest Landscape Integrity Index (FLII) was obtained from <https://www.forestlandscapeintegrity.com>. Percentage of tree cover was downloaded from [NASA-MODIS](https://modis.gsfc.nasa.gov/data/dataprod/mod44.php).   
-
-We used as covariates also the elevation, slope, roughness and aspect. We plotted the maps using `tmap`. 
+We used as covariates also the elevation, slope, roughness and aspect. We plotted the maps using `tmap`.
 
 ## Get some data from Open Street Map (OSM)
 
-Here we download just public buildings. 
+Here we download just public buildings.
 
 ```{r warning=FALSE, message=FALSE}
 library(osmdata)
@@ -387,16 +382,13 @@ public_building_polygons <- oe_get(
 
 ```
 
-
 ## Organize the data 🗃️
 
 Using the function `terra::extract()` we got the covariate value and added those to a table.
 
 We need to overlap the hexagons of 100 hectares (ha), which equals to 1 km² on top of each covariate to extract the covariate value in terms of mean distance, presence absence or count.
 
-We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads - 
-
-
+We converted to distances: - Gas - Market - Urban area - Rivers (1 and 2) - Roads -
 
 ```{r organize}
 
@@ -507,9 +499,9 @@ rast_distances_extracted <- terra::extract(rast_distances, hexagons, fun = mean,
 
 ```
 
-### Overlap deforestation and hexagons get deforested area (m^2) per hexagon 🛠️
+### Overlap deforestation and hexagons get deforested area (m\^2) per hexagon 🛠️
 
-We calculated the percentage of hexagon (100 ha) deforested, and the total area deforested per hexagon in m^2. 
+We calculated the percentage of hexagon (100 ha) deforested, and the total area deforested per hexagon in m\^2.
 
 ```{r deforest}
 
@@ -579,7 +571,7 @@ mapview(hexagons_final, zcol= "deforested_area", layer.name = "Deforested area b
 
 ```
 
-> Deforested area by mining in Hexagons is our response variable. 
+> Deforested area by mining in Hexagons is our response variable.
 
 ## Add all covariates to a single table 🔢
 

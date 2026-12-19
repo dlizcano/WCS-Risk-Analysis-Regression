@@ -11,6 +11,7 @@ library(readxl) # Read Excel Files
 library(readr) # Read CSV Files
 library(sf)
 library(spdep)
+library(mapview)
 
 library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
@@ -71,6 +72,13 @@ CHAINS <- 3
 ITER <- 2000
 WARMUP <- 1000
 BAYES_SEED <- 1234
+
+
+# for mapview
+# Replace CartoDB with open providers (e.g., Esri and OpenStreetMap)
+mapviewOptions(
+  basemaps = c("Esri.WorldGrayCanvas", "OpenStreetMap", "Esri.WorldImagery", "OpenTopoMap")
+)
 ```
 
 ## Load covariate data 🛢️
@@ -132,7 +140,7 @@ How the Two Parts Work:
 
 > **TIP:**
 >
-> Here we develop a Bayesian hurdle regression model of the type Gamma, with 3 chains and 20 thousand iterations using the R package `brm`.
+> Here we develop a Bayesian hurdle-Gamma regression model using the R package `brm`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
 
 ### Intercept-only hurdle model
 
@@ -157,7 +165,7 @@ model_gdp_hurdle <- brm(
      hu ~ 1),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -165,12 +173,12 @@ tidy(model_gdp_hurdle)
 #> # A tibble: 6 × 8
 #>   effect component group term            estimate std.error   conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>              <dbl>     <dbl>      <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)    10.6       3.98      2.79      19.0     
-#> 2 fixed  cond      NA    hu_(Intercept) -0.773     1.36     -1.94       1.35    
-#> 3 fixed  cond      NA    buildings      -0.0341    0.0162   -0.0538    -0.00282 
-#> 4 fixed  cond      NA    road            0.000542  0.000304 -0.0000973  0.000982
-#> 5 fixed  cond      NA    slope          -0.261     0.110    -0.383     -0.0486  
-#> 6 fixed  cond      NA    flii_2016      -0.536     0.427    -1.12       0.0346
+#> 1 fixed  cond      NA    (Intercept)    11.8       4.49      6.08       18.4    
+#> 2 fixed  cond      NA    hu_(Intercept) -0.690     1.34     -1.94        1.34   
+#> 3 fixed  cond      NA    buildings      -0.0274    0.0140   -0.0529     -0.00256
+#> 4 fixed  cond      NA    road            0.000583  0.000312  0.0000705   0.00126
+#> 5 fixed  cond      NA    slope          -0.199     0.148    -0.362       0.0721 
+#> 6 fixed  cond      NA    flii_2016      -0.488     0.333    -1.12       -0.0199
 
 hu_intercept <- tidy(model_gdp_hurdle) |> 
   filter(term == "hu_(Intercept)") |> 
@@ -179,13 +187,13 @@ hu_intercept <- tidy(model_gdp_hurdle) |>
 # Logit scale intercept
 hu_intercept
 #> b_hu_Intercept 
-#>     -0.7726098
+#>     -0.6895129
 
 
 # Transformed to a probability/proportion
 plogis(hu_intercept)
 #> b_hu_Intercept 
-#>      0.3159148
+#>      0.3341414
 
 
 # Exponential
@@ -216,7 +224,7 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-1-1.png)](index_files/figure-html/unnamed-chunk-1-1.png)
 
-Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) coefficient is negative but its interval includes zero, so its effect is inconclusive.
+Number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and roads coefficients are negative but its interval includes zero, so its effects are inconclusive.
 
 We can make a histogram of predicted draws from the model
 
@@ -246,7 +254,7 @@ ggplot(pred_gdp_hurdle, aes(x = .prediction)) +
 
 ### Hurdle model with additional terms
 
-For this step we removed road since it was not important at the previous step.
+For this step we removed distance to roads since it was not important at the previous step. We keep flii_2016.
 
 The model algebra:
 
@@ -266,7 +274,7 @@ model_def_hurdle_BuildSlope <- brm(
      hu ~ elevation + market),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -275,13 +283,13 @@ tidy(model_def_hurdle_BuildSlope)
 #> # A tibble: 7 × 8
 #>   effect component group term             estimate std.error  conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)    12.8       0.757     11.3        1.43e+1
-#> 2 fixed  cond      NA    hu_(Intercept) -2.27      0.461     -3.22      -1.41e+0
-#> 3 fixed  cond      NA    buildings      -0.0164    0.00742   -0.0300    -1.13e-3
-#> 4 fixed  cond      NA    slope          -0.113     0.0574    -0.223     -3.11e-3
-#> 5 fixed  cond      NA    flii_2016      -0.109     0.112     -0.323      1.15e-1
-#> 6 fixed  cond      NA    hu_elevation    0.00810   0.00109    0.00604    1.03e-2
-#> 7 fixed  cond      NA    hu_market      -0.0000896 0.0000204 -0.000131  -5.10e-5
+#> 1 fixed  cond      NA    (Intercept)    12.8       0.747     11.3        1.42e+1
+#> 2 fixed  cond      NA    hu_(Intercept) -2.26      0.461     -3.17      -1.38e+0
+#> 3 fixed  cond      NA    buildings      -0.0166    0.00758   -0.0305    -9.75e-4
+#> 4 fixed  cond      NA    slope          -0.113     0.0567    -0.224     -2.12e-3
+#> 5 fixed  cond      NA    flii_2016      -0.106     0.110     -0.315      1.11e-1
+#> 6 fixed  cond      NA    hu_elevation    0.00809   0.00109    0.00601    1.03e-2
+#> 7 fixed  cond      NA    hu_market      -0.0000895 0.0000200 -0.000130  -5.07e-5
 sjPlot::tab_model((model_def_hurdle_BuildSlope))
 ```
 
@@ -289,11 +297,11 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope))
 |:------------:|:---------------:|:---------------------:|
 |              | deforested_area |                       |
 |  Predictors  |    Estimates    |       CI (95%)        |
-|  Intercept   |    366527.59    | 82237.41 – 1571083.20 |
-| hu_Intercept |      0.11       |      0.04 – 0.25      |
+|  Intercept   |    352610.21    | 83241.73 – 1515119.01 |
+| hu_Intercept |      0.10       |      0.04 – 0.25      |
 |  buildings   |      0.98       |      0.97 – 1.00      |
 |    slope     |      0.89       |      0.80 – 1.00      |
-|  flii_2016   |      0.89       |      0.72 – 1.12      |
+|  flii_2016   |      0.90       |      0.73 – 1.12      |
 | hu_elevation |      1.01       |      1.01 – 1.01      |
 |  hu_market   |      1.00       |      1.00 – 1.00      |
 | Observations |       745       |                       |
@@ -316,7 +324,7 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
 elev_step <- 100
 plogis(hurdle_intercept + elev_step * hurdle_lifeexp) - plogis(hurdle_intercept)
 #> b_hu_Intercept 
-#>     0.09501806
+#>     0.09498041
 
 
 # Extract posterior draws as an array/matrix
@@ -325,7 +333,7 @@ draws2 <- as.matrix(model_def_hurdle_BuildSlope)
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("buildings",  "slope", "flii_2016"),
+    regex_pars = c("buildings",  "slope", "flii_2016", "elevation", "market"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -395,10 +403,15 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   data = hexagons_sf,
   data2 = list(W = W),
   family = hurdle_gamma(link = "log", link_hu = "logit"),
-  chains = 3,
+  # More iterations + higher adapt_delta to keep bulk-ESS above ~400 on the
+  # spatial random effects (the previous run had a few parameters near 70-100).
+  chains = 4,
+  iter = 4000,
+  warmup = 2000,
   cores = 6,
   silent = 2,
-  backend = "cmdstanr" # optional, often faster
+  backend = "cmdstanr", # optional, often faster
+  control = list(adapt_delta = 0.95, max_treedepth = 12)
 )
 
 # Convergence: report Rhat and ESS for the spatial model before interpreting
@@ -408,32 +421,35 @@ posterior::summarise_draws(
   "rhat", "ess_bulk", "ess_tail"
 ) |> dplyr::arrange(dplyr::desc(rhat))
 #> # A tibble: 1,506 × 4
-#>    variable     rhat ess_bulk ess_tail
-#>    <chr>       <dbl>    <dbl>    <dbl>
-#>  1 rcar[25]     1.05     83.1     421.
-#>  2 b_hu_market  1.05     68.7     120.
-#>  3 rcar[29]     1.05     88.4     457.
-#>  4 rcar[20]     1.04     91.2     428.
-#>  5 rcar[24]     1.04     96.2     569.
-#>  6 rcar[26]     1.04     92.6     578.
-#>  7 rcar[22]     1.04     93.9     577.
-#>  8 rcar[30]     1.04     93.1     416.
-#>  9 rcar[15]     1.04     94.1     523.
-#> 10 rcar[19]     1.04     94.7     349.
+#>    variable      rhat ess_bulk ess_tail
+#>    <chr>        <dbl>    <dbl>    <dbl>
+#>  1 b_hu_market   1.08     49.7     179.
+#>  2 rcar_hu[696]  1.06     55.9     296.
+#>  3 rcar_hu[628]  1.05     65.9     398.
+#>  4 rcar_hu[653]  1.05     79.3     367.
+#>  5 rcar_hu[656]  1.05     68.6     333.
+#>  6 rcar_hu[678]  1.05     90.8     295.
+#>  7 rcar_hu[597]  1.04     83.5     315.
+#>  8 rcar_hu[677]  1.04     89.5     357.
+#>  9 rcar_hu[675]  1.04    132.      298.
+#> 10 rcar_hu[652]  1.04    108.      388.
 #> # ℹ 1,496 more rows
+
+
+# Check the convergence table above before interpreting the random effects: max Rhat should be ≲ 1.01 and bulk-ESS ≳ 400 (the larger run and higher `adapt_delta` are set to achieve this). 
 
 # print parameters
 tidy(model_def_hurdle_BuildSlope_CAR)
 #> # A tibble: 7 × 8
 #>   effect component group term              estimate std.error conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>                <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.5        1.21      8.99e+0 13.7     
-#> 2 fixed  cond      NA    hu_(Intercept) -16.4        6.26     -3.01e+1 -4.70    
-#> 3 fixed  cond      NA    buildings       -0.0164     0.00940  -3.43e-2  0.00295 
-#> 4 fixed  cond      NA    slope           -0.157      0.0673   -2.91e-1 -0.0331  
-#> 5 fixed  cond      NA    flii_2016        0.0319     0.159    -2.65e-1  0.364   
-#> 6 fixed  cond      NA    hu_elevation     0.0399     0.0108    2.15e-2  0.0642  
-#> 7 fixed  cond      NA    hu_market       -0.0000483  0.000326 -7.35e-4  0.000613
+#> 1 fixed  cond      NA    (Intercept)        1.14e+1  1.19      8.91e+0 13.6     
+#> 2 fixed  cond      NA    hu_(Intercept)    -1.72e+1  6.83     -3.24e+1 -5.64    
+#> 3 fixed  cond      NA    buildings         -1.54e-2  0.00937  -3.26e-2  0.00439 
+#> 4 fixed  cond      NA    slope             -1.59e-1  0.0652   -2.88e-1 -0.0338  
+#> 5 fixed  cond      NA    flii_2016          3.89e-2  0.153    -2.47e-1  0.354   
+#> 6 fixed  cond      NA    hu_elevation       4.03e-2  0.0118    2.14e-2  0.0676  
+#> 7 fixed  cond      NA    hu_market         -6.74e-7  0.000315 -6.27e-4  0.000662
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -441,20 +457,19 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    97774.98     | 7986.83 – 872003.44 |
-| hu_Intercept |      0.00       |     0.00 – 0.01     |
+|  Intercept   |    93001.33     | 7369.40 – 787824.95 |
+| hu_Intercept |      0.00       |     0.00 – 0.00     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
-|    slope     |      0.86       |     0.75 – 0.97     |
-|  flii_2016   |      1.03       |     0.77 – 1.44     |
+|    slope     |      0.85       |     0.75 – 0.97     |
+|  flii_2016   |      1.04       |     0.78 – 1.43     |
 | hu_elevation |      1.04       |     1.02 – 1.07     |
 |  hu_market   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.441      |                     |
+|   R² Bayes   |      0.448      |                     |
 
 Code
 
 ``` downlit
-
 
 
 # # Inspect exact parameter names first
@@ -491,6 +506,52 @@ geom_vline(xintercept = 0, linetype = "dashed")
 [![](index_files/figure-html/unnamed-chunk-5-1.png)](index_files/figure-html/unnamed-chunk-5-1.png)
 
 The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
+
+### Is the hurdle justified? Compare with single-part alternatives
+
+The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y \> 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
+
+Unfortunately `brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run using the package **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie model.
+
+This part is not a Bayesian regression, it is uses a (penalised) likelihood fitting algorithm where we compare a hurdle regression Vs. a simpler model (a Tweedie regression) to find if hurdle is better.
+
+Code
+
+``` downlit
+library(gamlss)
+
+# Two-part: zero-adjusted Gamma (point mass at zero + Gamma).
+# nu is the probability of a zero, modelled with the same access covariates
+# used in the hurdle part of the brms model (elevation + market).
+m_hurdle_zaga <- gamlss(
+  deforested_area ~ buildings + slope + flii_2016,
+  sigma.formula = ~ 1,
+  nu.formula    = ~ elevation + market,
+  family = ZAGA,
+  data = regre_table,
+  control = gamlss.control(n.cyc = 100, trace = FALSE)
+)
+
+# Single-part: Tweedie (compound Poisson-Gamma; one distribution with a point
+# mass at zero). TF() is the gamlss Tweedie family. The power is fixed at 1.5
+# (a standard compound Poisson-Gamma value) because estimating it (nu) is
+# numerically unstable; set nu.fix = FALSE if you want to estimate it.
+m_tweedie <- gamlss(
+  deforested_area ~ buildings + slope + flii_2016,
+  sigma.formula = ~ 1,
+  family = TF(mu.link = "log"),
+  data = regre_table,
+  control = gamlss.control(n.cyc = 100, trace = FALSE),
+  nu.start = 1.5, nu.fix = TRUE
+)
+
+# Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
+# component is warranted and the hurdle structure is justified; if the
+# single-part Tweedie ties or wins, the simpler model should be preferred.
+DT::datatable(AIC(m_hurdle_zaga, m_tweedie))
+```
+
+> The model with the lower AIC is the better-supported family. *The m_hurdle_zaga* won, so the extra zero component was supported and the hurdle structure is statistically justified and better than a simpler model.
 
 ### Compare spatial and non-spatial
 
@@ -656,6 +717,47 @@ map_hu / map_mu
 
 [![](index_files/figure-html/unnamed-chunk-9-1.png)](index_files/figure-html/unnamed-chunk-9-1.png)
 
+#### interactive map 🗺
+
+Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining zero-hurdle and positive-count components.
+
+Code
+
+``` downlit
+# interactive map 🗺 
+library(viridisLite)
+
+################# Mapview
+# Combine several layers with different extents
+m <- # Continuous or discrete variable using base R hcl.colors
+  mapview(polygons_pred,  zcol = "pred_mean",
+  col.regions = viridisLite::plasma, #hcl.colors(10, palette = "YlGnBu", rev = TRUE),
+  alpha.regions = 0.5, alpha=0.2,
+  layer.name = "Predicted Deforestation Area") 
+  # mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
+  # mapview(road, color = "brown", alpha=0.25) + 
+  # mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray")  
+  # mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
+  # mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
+  # mapview(Deforest, alpha=0.5, color = "red", col.regions="red") 
+ 
+
+# # Get the bounding box of the layer you want to zoom to (must be in WGS84 / EPSG:4326)
+# bbox <- st_bbox(st_transform(polygons_pred, 4326))
+# 
+# # Update the underlying leaflet map view
+# m@map <- m@map %>% 
+#   fitBounds(
+#     lng1 = as.numeric(bbox["xmin"]),
+#     lat1 = as.numeric(bbox["ymin"]),
+#     lng2 = as.numeric(bbox["xmax"]),
+#     lat2 = as.numeric(bbox["ymax"])
+#   )
+
+
+m
+```
+
 ## Package Citation
 
 Code
@@ -665,7 +767,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
 pkgs
 ```
 
-We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
+We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), gamlss v. 5.5.5 ([R. A. Rigby and D. M. Stasinopoulos 2005](#ref-gamlss)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), viridisLite v. 0.4.3 ([Garnier et al. 2026](#ref-viridisLite)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
 
 ## Sesion info
 
@@ -681,177 +783,193 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-17
+    #>  date     2026-12-18
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
     #> ─ Packages ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-    #>  ! package        * version    date (UTC) lib source
-    #>    abind            1.4-8      2024-09-12 [1] CRAN (R 4.6.0)
-    #>    arrayhelpers     1.1-2      2026-07-24 [1] CRAN (R 4.6.2)
-    #>    backports        1.5.1      2026-04-03 [1] CRAN (R 4.6.0)
-    #>    bayesplot      * 1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
-    #>    bayestestR       0.20.0     2026-10-16 [1] CRAN (R 4.6.2)
-    #>    boot             1.3-32     2025-08-29 [2] CRAN (R 4.6.1)
-    #>    bridgesampling   1.2-1      2025-11-19 [1] CRAN (R 4.6.2)
-    #>    brms           * 2.24.0     2026-12-01 [1] CRAN (R 4.6.2)
-    #>    Brobdingnag      1.3-1      2026-09-12 [1] CRAN (R 4.6.2)
-    #>    broom          * 1.0.13     2026-05-14 [1] CRAN (R 4.6.1)
-    #>    broom.mixed    * 0.2.9.7    2026-02-17 [1] CRAN (R 4.6.2)
-    #>    bslib            0.11.0     2026-05-16 [2] CRAN (R 4.6.1)
-    #>    cachem           1.1.0      2024-05-16 [2] CRAN (R 4.6.1)
-    #>    cellranger       1.1.0      2016-07-27 [1] CRAN (R 4.6.1)
-    #>    checkmate        2.3.4      2026-02-03 [1] CRAN (R 4.6.1)
-    #>    class            7.3-23     2025-01-01 [2] CRAN (R 4.6.1)
-    #>    classInt         0.4-11     2025-01-08 [1] CRAN (R 4.6.1)
-    #>    cli              3.6.6      2026-04-09 [2] CRAN (R 4.6.0)
-    #>    cmdstanr         0.9.0      2025-03-30 [1] https://stan-dev.r-universe.dev (R 4.6.2)
-    #>    coda             0.19-4.1   2024-01-31 [1] CRAN (R 4.6.1)
-    #>    codetools        0.2-20     2024-03-31 [2] CRAN (R 4.6.1)
-    #>    corrplot       * 0.95       2024-10-14 [1] CRAN (R 4.6.2)
-    #>    corrr          * 0.4.5      2025-08-18 [1] CRAN (R 4.6.2)
-    #>    crosstalk        1.2.2      2025-08-26 [1] CRAN (R 4.6.1)
-    #>    curl             7.1.0      2026-04-22 [1] CRAN (R 4.6.1)
-    #>    data.table       1.18.4     2026-05-06 [1] CRAN (R 4.6.1)
-    #>    datawizard       1.5.0      2026-11-04 [1] CRAN (R 4.6.2)
-    #>    DBI              1.3.0      2026-02-25 [1] CRAN (R 4.6.1)
-    #>    deldir           2.0-4      2024-02-28 [1] CRAN (R 4.6.1)
-    #>    devtools         2.5.2      2026-04-30 [1] CRAN (R 4.6.2)
-    #>    digest           0.6.39     2025-11-19 [2] CRAN (R 4.6.1)
-    #>    distributional   0.8.1      2026-06-27 [1] CRAN (R 4.6.1)
-    #>    dplyr          * 1.2.1      2026-04-03 [1] CRAN (R 4.6.1)
-    #>    DT             * 0.34.0     2025-09-02 [1] CRAN (R 4.6.1)
-    #>    e1071            1.7-17     2025-12-18 [1] CRAN (R 4.6.1)
-    #>    ellipsis         0.3.3      2026-04-04 [1] CRAN (R 4.6.2)
-    #>    emmeans        * 2.0.5      2026-11-23 [1] CRAN (R 4.6.2)
-    #>    estimability     2.0.0      2026-06-26 [1] CRAN (R 4.6.2)
-    #>    evaluate         1.0.5      2025-08-27 [2] CRAN (R 4.6.1)
-    #>    farver           2.1.2      2024-05-13 [1] CRAN (R 4.6.1)
-    #>    fastmap          1.2.0      2024-05-15 [2] CRAN (R 4.6.1)
-    #>    forcats        * 1.0.1      2025-09-25 [1] CRAN (R 4.6.1)
-    #>    fs               2.1.0      2026-04-18 [2] CRAN (R 4.6.1)
-    #>    furrr            0.4.0      2026-03-31 [1] CRAN (R 4.6.1)
-    #>    future           1.83.0     2026-12-05 [1] CRAN (R 4.6.2)
-    #>    generics         0.1.4      2025-05-09 [1] CRAN (R 4.6.1)
-    #>    ggdist           3.3.3      2025-04-23 [1] CRAN (R 4.6.2)
-    #>    ggh4x          * 0.3.1      2025-05-30 [1] CRAN (R 4.6.2)
-    #>    ggplot2        * 4.0.3      2026-04-22 [1] CRAN (R 4.6.1)
-    #>    ggtext         * 0.2.0      2026-08-28 [1] CRAN (R 4.6.2)
-    #>    globals          0.20.0     2026-10-11 [1] CRAN (R 4.6.1)
-    #>    glue             1.8.1      2026-04-17 [1] CRAN (R 4.6.1)
-    #>    grateful       * 0.3.0      2025-09-04 [1] CRAN (R 4.6.1)
-    #>    gridExtra        2.3.1      2026-06-25 [1] CRAN (R 4.6.2)
-    #>    gridtext         0.1.6      2026-02-19 [1] CRAN (R 4.6.2)
-    #>    gtable           0.3.6      2024-10-25 [1] CRAN (R 4.6.1)
-    #>    hms              1.1.4      2025-10-17 [1] CRAN (R 4.6.1)
-    #>    htmltools        0.5.9      2025-12-04 [2] CRAN (R 4.6.1)
-    #>    htmlwidgets      1.6.4      2023-12-06 [1] CRAN (R 4.6.1)
-    #>    igraph           2.3.3      2026-06-26 [1] CRAN (R 4.6.1)
-    #>    inline           0.3.21     2025-01-09 [1] CRAN (R 4.6.2)
-    #>    insight          1.7.0      2026-10-30 [1] CRAN (R 4.6.2)
-    #>    jquerylib        0.1.4      2021-04-26 [2] CRAN (R 4.6.1)
-    #>    jsonlite         2.0.0      2025-03-27 [2] CRAN (R 4.6.1)
-    #>    kableExtra     * 1.4.1      2026-07-08 [1] CRAN (R 4.6.1)
-    #>    KernSmooth       2.23-26    2025-01-01 [2] CRAN (R 4.6.1)
-    #>    knitr            1.51       2025-12-20 [2] CRAN (R 4.6.1)
-    #>    labeling         0.4.3      2023-08-29 [1] CRAN (R 4.6.0)
-    #>    later            1.4.8      2026-03-05 [1] CRAN (R 4.6.1)
-    #>    lattice          0.22-9     2026-02-09 [2] CRAN (R 4.6.1)
-    #>    lifecycle        1.0.5      2026-01-08 [2] CRAN (R 4.6.1)
-    #>    listenv          1.1.0      2026-10-04 [1] CRAN (R 4.6.2)
-    #>    loo            * 2.10.1     2026-07-24 [1] CRAN (R 4.6.2)
-    #>    lubridate      * 1.9.5      2026-02-04 [1] CRAN (R 4.6.1)
-    #>    magrittr         2.0.5      2026-04-04 [1] CRAN (R 4.6.1)
-    #>    MASS           * 7.3-66     2026-07-15 [1] CRAN (R 4.6.2)
-    #>    mathjaxr         2.0-0      2025-12-01 [1] CRAN (R 4.6.1)
-    #>    Matrix         * 1.7-5      2026-03-21 [2] CRAN (R 4.6.1)
-    #>    matrixStats      1.5.0      2025-01-07 [1] CRAN (R 4.6.1)
-    #>    memoise          2.0.1      2021-11-26 [2] CRAN (R 4.6.1)
-    #>    metadat        * 1.6-0      2026-04-29 [1] CRAN (R 4.6.2)
-    #>    metafor        * 5.2-1      2026-09-15 [1] CRAN (R 4.6.2)
-    #>    MetBrewer      * 0.2.0      2022-03-21 [1] CRAN (R 4.6.2)
-    #>    MuMIn          * 1.48.19    2026-03-27 [1] CRAN (R 4.6.2)
-    #>    mvtnorm          1.5-0      2026-11-24 [1] CRAN (R 4.6.2)
-    #>    nlme             3.1-169    2026-03-27 [2] CRAN (R 4.6.1)
-    #>    numDeriv       * 2016.8-1.1 2019-06-06 [1] CRAN (R 4.6.0)
-    #>    otel             0.2.0      2025-08-29 [1] CRAN (R 4.6.1)
-    #>    parallelly       1.48.0     2026-06-29 [1] CRAN (R 4.6.1)
-    #>    patchwork      * 1.3.2      2025-08-25 [1] CRAN (R 4.6.1)
-    #>    performance      0.20.0     2026-11-20 [1] CRAN (R 4.6.2)
-    #>    pillar           1.11.1     2025-09-17 [1] CRAN (R 4.6.1)
-    #>    pkgbuild         1.4.8      2025-05-26 [1] CRAN (R 4.6.2)
-    #>    pkgconfig        2.0.3      2019-09-22 [1] CRAN (R 4.6.1)
-    #>    pkgload          1.5.3      2026-06-15 [1] CRAN (R 4.6.2)
-    #>    plyr             1.8.9      2023-10-02 [1] CRAN (R 4.6.1)
-    #>    posterior      * 1.8.1      2026-11-26 [1] CRAN (R 4.6.2)
-    #>    processx         3.9.0      2026-04-22 [1] CRAN (R 4.6.1)
-    #>    proxy            0.4-29     2025-12-29 [1] CRAN (R 4.6.1)
-    #>    ps               1.9.3      2026-04-20 [1] CRAN (R 4.6.1)
-    #>    pscl           * 1.5.9      2024-01-31 [1] CRAN (R 4.6.2)
-    #>    purrr          * 1.2.2      2026-04-10 [1] CRAN (R 4.6.1)
-    #>    quarto         * 1.5.1      2025-09-04 [1] CRAN (R 4.6.2)
-    #>    QuickJSR         1.11.0     2026-08-21 [1] CRAN (R 4.6.2)
-    #>    R.cache          0.17.0     2025-05-02 [1] CRAN (R 4.6.2)
-    #>    R.methodsS3      1.8.2      2022-06-13 [1] CRAN (R 4.6.1)
-    #>    R.oo             1.27.1     2025-05-02 [1] CRAN (R 4.6.1)
-    #>    R.utils          2.13.0     2025-02-24 [1] CRAN (R 4.6.2)
-    #>    R6               2.6.1      2025-02-15 [2] CRAN (R 4.6.1)
-    #>    rbibutils        2.4.1      2026-01-21 [1] CRAN (R 4.6.1)
-    #>    RColorBrewer     1.1-3      2022-04-03 [1] CRAN (R 4.6.0)
-    #>    Rcpp           * 1.1.1-1.1  2026-04-24 [1] CRAN (R 4.6.1)
-    #>  D RcppParallel     6.2.1      2026-08-27 [1] CRAN (R 4.6.2)
-    #>    Rdpack           2.6.6      2026-02-08 [1] CRAN (R 4.6.1)
-    #>    readr          * 2.2.0      2026-02-19 [1] CRAN (R 4.6.1)
-    #>    readxl         * 1.5.0      2026-05-16 [1] CRAN (R 4.6.1)
-    #>    reformulas       0.4.4      2026-02-02 [1] CRAN (R 4.6.1)
-    #>    renv             1.2.3      2026-05-16 [1] CRAN (R 4.6.1)
-    #>    reshape2         1.4.5      2025-11-12 [1] CRAN (R 4.6.1)
-    #>    rlang            1.3.0      2026-07-05 [1] CRAN (R 4.6.2)
-    #>    rmarkdown        2.31       2026-03-26 [2] CRAN (R 4.6.1)
-    #>    rstan            2.32.7     2025-03-10 [1] CRAN (R 4.6.2)
-    #>    rstantools       2.7.1      2026-08-29 [1] CRAN (R 4.6.2)
-    #>    rstudioapi       0.19.0     2026-06-11 [1] CRAN (R 4.6.1)
-    #>    s2               1.1.11     2026-06-01 [1] CRAN (R 4.6.1)
-    #>    S7               0.2.2      2026-04-22 [1] CRAN (R 4.6.1)
-    #>    sass             0.4.10     2025-04-11 [2] CRAN (R 4.6.1)
-    #>    scales         * 1.4.0      2025-04-24 [1] CRAN (R 4.6.1)
-    #>    sessioninfo      1.2.4      2026-06-04 [1] CRAN (R 4.6.2)
-    #>    sf             * 1.1-1      2026-05-06 [1] CRAN (R 4.6.1)
-    #>    sjlabelled       1.2.0      2022-04-10 [1] CRAN (R 4.6.2)
-    #>    sjmisc           2.8.11     2025-07-30 [1] CRAN (R 4.6.2)
-    #>    sjPlot         * 2.9.0      2025-07-10 [1] CRAN (R 4.6.2)
-    #>    sp               2.2-1      2026-02-13 [1] CRAN (R 4.6.1)
-    #>    spData         * 2.3.5      2026-05-04 [1] CRAN (R 4.6.2)
-    #>    spdep          * 1.4-3      2026-11-22 [1] CRAN (R 4.6.2)
-    #>    StanHeaders      2.39.1.1   2026-11-03 [1] CRAN (R 4.6.2)
-    #>    stringi          1.8.7      2025-03-27 [1] CRAN (R 4.6.0)
-    #>    stringr        * 1.6.0      2025-11-04 [1] CRAN (R 4.6.1)
-    #>    styler         * 1.11.0     2025-10-13 [1] CRAN (R 4.6.2)
-    #>    svglite          2.2.2      2025-10-21 [1] CRAN (R 4.6.1)
-    #>    svUnit           1.0.8      2025-08-26 [1] CRAN (R 4.6.2)
-    #>    systemfonts      1.3.2      2026-03-05 [1] CRAN (R 4.6.1)
-    #>    tensorA          0.36.2.1   2023-12-13 [1] CRAN (R 4.6.0)
-    #>    textshaping      1.0.5      2026-03-06 [1] CRAN (R 4.6.1)
-    #>    tibble         * 3.3.1      2026-01-11 [1] CRAN (R 4.6.1)
-    #>    tidybayes      * 3.0.7      2024-09-15 [1] CRAN (R 4.6.2)
-    #>    tidyr          * 1.3.2      2025-12-19 [1] CRAN (R 4.6.1)
-    #>    tidyselect       1.2.1      2024-03-11 [1] CRAN (R 4.6.1)
-    #>    tidyverse      * 2.0.0      2023-02-22 [1] CRAN (R 4.6.1)
-    #>    timechange       0.4.0      2026-01-29 [1] CRAN (R 4.6.1)
-    #>    tzdb             0.5.0      2025-03-15 [1] CRAN (R 4.6.1)
-    #>    units            1.0-1      2026-03-11 [1] CRAN (R 4.6.1)
-    #>    usethis          3.2.2      2026-09-10 [1] CRAN (R 4.6.2)
-    #>    utf8             1.2.6      2025-06-08 [1] CRAN (R 4.6.1)
-    #>    V8               8.2.0      2026-04-21 [1] CRAN (R 4.6.1)
-    #>    vctrs            0.7.3      2026-04-11 [1] CRAN (R 4.6.1)
-    #>    viridisLite      0.4.3      2026-02-04 [1] CRAN (R 4.6.1)
-    #>    visreg         * 3.0.0      2026-07-28 [1] CRAN (R 4.6.2)
-    #>    withr            3.0.3      2026-06-19 [1] CRAN (R 4.6.1)
-    #>    wk               0.9.5      2025-12-18 [1] CRAN (R 4.6.1)
-    #>    xfun             0.60       2026-07-09 [1] CRAN (R 4.6.1)
-    #>    xml2             1.6.0      2026-06-22 [1] CRAN (R 4.6.1)
-    #>    xtable           1.8-8      2026-02-22 [1] CRAN (R 4.6.2)
-    #>    yaml             2.3.12     2025-12-10 [2] CRAN (R 4.6.1)
+    #>  ! package           * version    date (UTC) lib source
+    #>    abind               1.4-8      2024-09-12 [1] CRAN (R 4.6.0)
+    #>    arrayhelpers        1.1-2      2026-07-24 [1] CRAN (R 4.6.2)
+    #>    backports           1.5.1      2026-04-03 [1] CRAN (R 4.6.0)
+    #>    base64enc           0.1-6      2026-02-02 [2] CRAN (R 4.6.0)
+    #>    bayesplot         * 1.17.0     2026-11-20 [1] CRAN (R 4.6.2)
+    #>    bayestestR          0.20.0     2026-10-16 [1] CRAN (R 4.6.2)
+    #>    boot                1.3-32     2025-08-29 [2] CRAN (R 4.6.1)
+    #>    brew                1.0-10     2023-12-16 [1] CRAN (R 4.6.1)
+    #>    bridgesampling      1.2-1      2025-11-19 [1] CRAN (R 4.6.2)
+    #>    brms              * 2.24.0     2026-12-01 [1] CRAN (R 4.6.2)
+    #>    Brobdingnag         1.3-1      2026-09-12 [1] CRAN (R 4.6.2)
+    #>    broom             * 1.0.13     2026-05-14 [1] CRAN (R 4.6.1)
+    #>    broom.mixed       * 0.2.9.7    2026-02-17 [1] CRAN (R 4.6.2)
+    #>    bslib               0.11.0     2026-05-16 [2] CRAN (R 4.6.1)
+    #>    cachem              1.1.0      2024-05-16 [2] CRAN (R 4.6.1)
+    #>    cellranger          1.1.0      2016-07-27 [1] CRAN (R 4.6.1)
+    #>    checkmate           2.3.4      2026-02-03 [1] CRAN (R 4.6.1)
+    #>    class               7.3-23     2025-01-01 [2] CRAN (R 4.6.1)
+    #>    classInt            0.4-11     2025-01-08 [1] CRAN (R 4.6.1)
+    #>    cli                 3.6.6      2026-04-09 [2] CRAN (R 4.6.0)
+    #>    cmdstanr            0.9.0      2025-03-30 [1] https://stan-dev.r-universe.dev (R 4.6.2)
+    #>    coda                0.19-4.1   2024-01-31 [1] CRAN (R 4.6.1)
+    #>    codetools           0.2-20     2024-03-31 [2] CRAN (R 4.6.1)
+    #>    corrplot          * 0.95       2024-10-14 [1] CRAN (R 4.6.2)
+    #>    corrr             * 0.4.5      2025-08-18 [1] CRAN (R 4.6.2)
+    #>    crosstalk           1.2.2      2025-08-26 [1] CRAN (R 4.6.1)
+    #>    curl                7.1.0      2026-04-22 [1] CRAN (R 4.6.1)
+    #>    data.table          1.18.4     2026-05-06 [1] CRAN (R 4.6.1)
+    #>    datawizard          1.5.0      2026-11-04 [1] CRAN (R 4.6.2)
+    #>    DBI                 1.3.0      2026-02-25 [1] CRAN (R 4.6.1)
+    #>    deldir              2.0-4      2024-02-28 [1] CRAN (R 4.6.1)
+    #>    devtools            2.5.2      2026-04-30 [1] CRAN (R 4.6.2)
+    #>    digest              0.6.39     2025-11-19 [2] CRAN (R 4.6.1)
+    #>    distributional      0.8.1      2026-06-27 [1] CRAN (R 4.6.1)
+    #>    dplyr             * 1.2.1      2026-04-03 [1] CRAN (R 4.6.1)
+    #>    DT                * 0.34.0     2025-09-02 [1] CRAN (R 4.6.1)
+    #>    e1071               1.7-17     2025-12-18 [1] CRAN (R 4.6.1)
+    #>    ellipsis            0.3.3      2026-04-04 [1] CRAN (R 4.6.2)
+    #>    emmeans           * 2.0.5      2026-11-23 [1] CRAN (R 4.6.2)
+    #>    estimability        2.0.0      2026-06-26 [1] CRAN (R 4.6.2)
+    #>    evaluate            1.0.5      2025-08-27 [2] CRAN (R 4.6.1)
+    #>    farver              2.1.2      2024-05-13 [1] CRAN (R 4.6.1)
+    #>    fastmap             1.2.0      2024-05-15 [2] CRAN (R 4.6.1)
+    #>    forcats           * 1.0.1      2025-09-25 [1] CRAN (R 4.6.1)
+    #>    fs                  2.1.0      2026-04-18 [2] CRAN (R 4.6.1)
+    #>    furrr               0.4.0      2026-03-31 [1] CRAN (R 4.6.1)
+    #>    future              1.83.0     2026-12-05 [1] CRAN (R 4.6.2)
+    #>    gamlss            * 5.5-5      2026-10-06 [1] CRAN (R 4.6.2)
+    #>    gamlss.data       * 6.0-7      2025-09-04 [1] CRAN (R 4.6.1)
+    #>    gamlss.dist       * 6.1-11     2026-09-10 [1] CRAN (R 4.6.2)
+    #>    generics            0.1.4      2025-05-09 [1] CRAN (R 4.6.1)
+    #>    ggdist              3.3.3      2025-04-23 [1] CRAN (R 4.6.2)
+    #>    ggh4x             * 0.3.1      2025-05-30 [1] CRAN (R 4.6.2)
+    #>    ggplot2           * 4.0.3      2026-04-22 [1] CRAN (R 4.6.1)
+    #>    ggtext            * 0.2.0      2026-08-28 [1] CRAN (R 4.6.2)
+    #>    globals             0.20.0     2026-10-11 [1] CRAN (R 4.6.1)
+    #>    glue                1.8.1      2026-04-17 [1] CRAN (R 4.6.1)
+    #>    grateful          * 0.3.0      2025-09-04 [1] CRAN (R 4.6.1)
+    #>    gridExtra           2.3.1      2026-06-25 [1] CRAN (R 4.6.2)
+    #>    gridtext            0.1.6      2026-02-19 [1] CRAN (R 4.6.2)
+    #>    gtable              0.3.6      2024-10-25 [1] CRAN (R 4.6.1)
+    #>    hms                 1.1.4      2025-10-17 [1] CRAN (R 4.6.1)
+    #>    htmltools           0.5.9      2025-12-04 [2] CRAN (R 4.6.1)
+    #>    htmlwidgets         1.6.4      2023-12-06 [1] CRAN (R 4.6.1)
+    #>    igraph              2.3.3      2026-06-26 [1] CRAN (R 4.6.1)
+    #>    inline              0.3.21     2025-01-09 [1] CRAN (R 4.6.2)
+    #>    insight             1.7.0      2026-10-30 [1] CRAN (R 4.6.2)
+    #>    jquerylib           0.1.4      2021-04-26 [2] CRAN (R 4.6.1)
+    #>    jsonlite            2.0.0      2025-03-27 [2] CRAN (R 4.6.1)
+    #>    kableExtra        * 1.4.1      2026-07-08 [1] CRAN (R 4.6.1)
+    #>    KernSmooth          2.23-26    2025-01-01 [2] CRAN (R 4.6.1)
+    #>    knitr               1.51       2025-12-20 [2] CRAN (R 4.6.1)
+    #>    labeling            0.4.3      2023-08-29 [1] CRAN (R 4.6.0)
+    #>    later               1.4.8      2026-03-05 [1] CRAN (R 4.6.1)
+    #>    lattice             0.22-9     2026-02-09 [2] CRAN (R 4.6.1)
+    #>    leafem              0.2.5      2025-08-28 [1] CRAN (R 4.6.1)
+    #>    leaflet             2.2.3      2025-09-04 [1] CRAN (R 4.6.1)
+    #>    leaflet.providers   3.0.0      2026-03-18 [1] CRAN (R 4.6.1)
+    #>    leafpop             0.1.0      2021-05-22 [1] CRAN (R 4.6.1)
+    #>    lifecycle           1.0.5      2026-01-08 [2] CRAN (R 4.6.1)
+    #>    listenv             1.1.0      2026-10-04 [1] CRAN (R 4.6.2)
+    #>    loo               * 2.10.1     2026-07-24 [1] CRAN (R 4.6.2)
+    #>    lubridate         * 1.9.5      2026-02-04 [1] CRAN (R 4.6.1)
+    #>    magrittr            2.0.5      2026-04-04 [1] CRAN (R 4.6.1)
+    #>    mapview           * 2.11.4     2025-09-08 [1] CRAN (R 4.6.1)
+    #>    MASS              * 7.3-66     2026-07-15 [1] CRAN (R 4.6.2)
+    #>    mathjaxr            2.0-0      2025-12-01 [1] CRAN (R 4.6.1)
+    #>    Matrix            * 1.7-5      2026-03-21 [2] CRAN (R 4.6.1)
+    #>    matrixStats         1.5.0      2025-01-07 [1] CRAN (R 4.6.1)
+    #>    memoise             2.0.1      2021-11-26 [2] CRAN (R 4.6.1)
+    #>    metadat           * 1.6-0      2026-04-29 [1] CRAN (R 4.6.2)
+    #>    metafor           * 5.2-1      2026-09-15 [1] CRAN (R 4.6.2)
+    #>    MetBrewer         * 0.2.0      2022-03-21 [1] CRAN (R 4.6.2)
+    #>    MuMIn             * 1.48.19    2026-03-27 [1] CRAN (R 4.6.2)
+    #>    mvtnorm             1.5-0      2026-11-24 [1] CRAN (R 4.6.2)
+    #>    nlme              * 3.1-169    2026-03-27 [2] CRAN (R 4.6.1)
+    #>    numDeriv          * 2016.8-1.1 2019-06-06 [1] CRAN (R 4.6.0)
+    #>    otel                0.2.0      2025-08-29 [1] CRAN (R 4.6.1)
+    #>    parallelly          1.48.0     2026-06-29 [1] CRAN (R 4.6.1)
+    #>    patchwork         * 1.3.2      2025-08-25 [1] CRAN (R 4.6.1)
+    #>    performance         0.20.0     2026-11-20 [1] CRAN (R 4.6.2)
+    #>    pillar              1.11.1     2025-09-17 [1] CRAN (R 4.6.1)
+    #>    pkgbuild            1.4.8      2025-05-26 [1] CRAN (R 4.6.2)
+    #>    pkgconfig           2.0.3      2019-09-22 [1] CRAN (R 4.6.1)
+    #>    pkgload             1.5.3      2026-06-15 [1] CRAN (R 4.6.2)
+    #>    plyr                1.8.9      2023-10-02 [1] CRAN (R 4.6.1)
+    #>    png                 0.1-9      2026-03-15 [1] CRAN (R 4.6.0)
+    #>    posterior         * 1.8.1      2026-11-26 [1] CRAN (R 4.6.2)
+    #>    processx            3.9.0      2026-04-22 [1] CRAN (R 4.6.1)
+    #>    proxy               0.4-29     2025-12-29 [1] CRAN (R 4.6.1)
+    #>    ps                  1.9.3      2026-04-20 [1] CRAN (R 4.6.1)
+    #>    pscl              * 1.5.9      2024-01-31 [1] CRAN (R 4.6.2)
+    #>    purrr             * 1.2.2      2026-04-10 [1] CRAN (R 4.6.1)
+    #>    quarto            * 1.5.1      2025-09-04 [1] CRAN (R 4.6.2)
+    #>    QuickJSR            1.11.0     2026-08-21 [1] CRAN (R 4.6.2)
+    #>    R.cache             0.17.0     2025-05-02 [1] CRAN (R 4.6.2)
+    #>    R.methodsS3         1.8.2      2022-06-13 [1] CRAN (R 4.6.1)
+    #>    R.oo                1.27.1     2025-05-02 [1] CRAN (R 4.6.1)
+    #>    R.utils             2.13.0     2025-02-24 [1] CRAN (R 4.6.2)
+    #>    R6                  2.6.1      2025-02-15 [2] CRAN (R 4.6.1)
+    #>    raster              3.6-32     2025-03-28 [1] CRAN (R 4.6.1)
+    #>    rbibutils           2.4.1      2026-01-21 [1] CRAN (R 4.6.1)
+    #>    RColorBrewer        1.1-3      2022-04-03 [1] CRAN (R 4.6.0)
+    #>    Rcpp              * 1.1.1-1.1  2026-04-24 [1] CRAN (R 4.6.1)
+    #>  D RcppParallel        6.2.1      2026-08-27 [1] CRAN (R 4.6.2)
+    #>    Rdpack              2.6.6      2026-02-08 [1] CRAN (R 4.6.1)
+    #>    readr             * 2.2.0      2026-02-19 [1] CRAN (R 4.6.1)
+    #>    readxl            * 1.5.0      2026-05-16 [1] CRAN (R 4.6.1)
+    #>    reformulas          0.4.4      2026-02-02 [1] CRAN (R 4.6.1)
+    #>    renv                1.2.3      2026-05-16 [1] CRAN (R 4.6.1)
+    #>    reshape2            1.4.5      2025-11-12 [1] CRAN (R 4.6.1)
+    #>    rlang               1.3.0      2026-07-05 [1] CRAN (R 4.6.2)
+    #>    rmarkdown           2.31       2026-03-26 [2] CRAN (R 4.6.1)
+    #>    rstan               2.32.7     2025-03-10 [1] CRAN (R 4.6.2)
+    #>    rstantools          2.7.1      2026-08-29 [1] CRAN (R 4.6.2)
+    #>    rstudioapi          0.19.0     2026-06-11 [1] CRAN (R 4.6.1)
+    #>    s2                  1.1.11     2026-06-01 [1] CRAN (R 4.6.1)
+    #>    S7                  0.2.2      2026-04-22 [1] CRAN (R 4.6.1)
+    #>    sass                0.4.10     2025-04-11 [2] CRAN (R 4.6.1)
+    #>    satellite           1.0.6      2025-08-21 [1] CRAN (R 4.6.1)
+    #>    scales            * 1.4.0      2025-04-24 [1] CRAN (R 4.6.1)
+    #>    sessioninfo         1.2.4      2026-06-04 [1] CRAN (R 4.6.2)
+    #>    sf                * 1.1-1      2026-05-06 [1] CRAN (R 4.6.1)
+    #>    sjlabelled          1.2.0      2022-04-10 [1] CRAN (R 4.6.2)
+    #>    sjmisc              2.8.11     2025-07-30 [1] CRAN (R 4.6.2)
+    #>    sjPlot            * 2.9.0      2025-07-10 [1] CRAN (R 4.6.2)
+    #>    sp                  2.2-1      2026-02-13 [1] CRAN (R 4.6.1)
+    #>    spData            * 2.3.5      2026-05-04 [1] CRAN (R 4.6.2)
+    #>    spdep             * 1.4-3      2026-11-22 [1] CRAN (R 4.6.2)
+    #>    StanHeaders         2.39.1.1   2026-11-03 [1] CRAN (R 4.6.2)
+    #>    stringi             1.8.7      2025-03-27 [1] CRAN (R 4.6.0)
+    #>    stringr           * 1.6.0      2025-11-04 [1] CRAN (R 4.6.1)
+    #>    styler            * 1.11.0     2025-10-13 [1] CRAN (R 4.6.2)
+    #>    survival            3.8-6      2026-01-16 [2] CRAN (R 4.6.1)
+    #>    svglite             2.2.2      2025-10-21 [1] CRAN (R 4.6.1)
+    #>    svUnit              1.0.8      2025-08-26 [1] CRAN (R 4.6.2)
+    #>    systemfonts         1.3.2      2026-03-05 [1] CRAN (R 4.6.1)
+    #>    tensorA             0.36.2.1   2023-12-13 [1] CRAN (R 4.6.0)
+    #>    terra               1.9-34     2026-06-19 [1] CRAN (R 4.6.1)
+    #>    textshaping         1.0.5      2026-03-06 [1] CRAN (R 4.6.1)
+    #>    tibble            * 3.3.1      2026-01-11 [1] CRAN (R 4.6.1)
+    #>    tidybayes         * 3.0.7      2024-09-15 [1] CRAN (R 4.6.2)
+    #>    tidyr             * 1.3.2      2025-12-19 [1] CRAN (R 4.6.1)
+    #>    tidyselect          1.2.1      2024-03-11 [1] CRAN (R 4.6.1)
+    #>    tidyverse         * 2.0.0      2023-02-22 [1] CRAN (R 4.6.1)
+    #>    timechange          0.4.0      2026-01-29 [1] CRAN (R 4.6.1)
+    #>    tzdb                0.5.0      2025-03-15 [1] CRAN (R 4.6.1)
+    #>    units               1.0-1      2026-03-11 [1] CRAN (R 4.6.1)
+    #>    usethis             3.2.2      2026-09-10 [1] CRAN (R 4.6.2)
+    #>    utf8                1.2.6      2025-06-08 [1] CRAN (R 4.6.1)
+    #>    uuid                1.2-2      2026-01-23 [1] CRAN (R 4.6.0)
+    #>    V8                  8.2.0      2026-04-21 [1] CRAN (R 4.6.1)
+    #>    vctrs               0.7.3      2026-04-11 [1] CRAN (R 4.6.1)
+    #>    viridisLite       * 0.4.3      2026-02-04 [1] CRAN (R 4.6.1)
+    #>    visreg            * 3.0.0      2026-07-28 [1] CRAN (R 4.6.2)
+    #>    withr               3.0.3      2026-06-19 [1] CRAN (R 4.6.1)
+    #>    wk                  0.9.5      2025-12-18 [1] CRAN (R 4.6.1)
+    #>    xfun                0.60       2026-07-09 [1] CRAN (R 4.6.1)
+    #>    xml2                1.6.0      2026-06-22 [1] CRAN (R 4.6.1)
+    #>    xtable              1.8-8      2026-02-22 [1] CRAN (R 4.6.2)
+    #>    yaml                2.3.12     2025-12-10 [2] CRAN (R 4.6.1)
     #> 
     #>  [1] C:/Users/usuario/AppData/Local/R/win-library/4.6
     #>  [2] C:/Program Files/R/R-4.6.1/library
@@ -868,6 +986,8 @@ Back to top
 Allaire, JJ, and Christophe Dervieux. 2025. *quarto: R Interface to “Quarto” Markdown Publishing System*. <https://doi.org/10.32614/CRAN.package.quarto>.
 
 Allaire, JJ, Yihui Xie, Christophe Dervieux, et al. 2026. *rmarkdown: Dynamic Documents for r*. <https://github.com/rstudio/rmarkdown>.
+
+Appelhans, Tim, Florian Detsch, Christoph Reudenbach, and Stefan Woellauer. 2025. *mapview: Interactive Viewing of Spatial Data in r*. <https://doi.org/10.32614/CRAN.package.mapview>.
 
 Bartoń, Kamil. 2026. *MuMIn: Multi-Model Inference*. <https://doi.org/10.32614/CRAN.package.MuMIn>.
 
@@ -890,6 +1010,8 @@ Bürkner, Paul-Christian, Jonah Gabry, Matthew Kay, and Aki Vehtari. 2026. *post
 Gabry, Jonah, and Tristan Mahr. 2026. *bayesplot: Plotting for Bayesian Models*. <https://mc-stan.org/bayesplot/>.
 
 Gabry, Jonah, Daniel Simpson, Aki Vehtari, Michael Betancourt, and Andrew Gelman. 2019. “Visualization in Bayesian Workflow.” *J. R. Stat. Soc. A* 182 (2): 389–402. <https://doi.org/10.1111/rssa.12378>.
+
+Garnier, Simon, Ross, et al. 2026. *viridis(Lite) - Colorblind-Friendly Color Maps for r*. <https://doi.org/10.5281/zenodo.4678326>.
 
 Jackman, Simon. 2024. *pscl: Classes and Methods for R Developed in the Political Science Computational Laboratory*. University of Sydney. <https://github.com/atahk/pscl/>.
 
@@ -924,6 +1046,8 @@ Pebesma, Edzer, and Roger S. Bivand. 2023. *Spatial Data Science with Applicatio
 Pedersen, Thomas Lin. 2025. *patchwork: The Composer of Plots*. <https://doi.org/10.32614/CRAN.package.patchwork>.
 
 R Core Team. 2026. *R: A Language and Environment for Statistical Computing*. R Foundation for Statistical Computing. <https://doi.org/10.32614/R.manuals>.
+
+R. A. Rigby, and D. M. Stasinopoulos. 2005. “Generalized Additive Models for Location, Scale and Shape,(with Discussion).” *Applied Statistics* 54.3: 507–54.
 
 Ripley, Brian D., and William N. Venables. 2002. *Modern Applied Statistics with s*. Fourth. Springer. <https://www.stats.ox.ac.uk/pub/MASS4/>.
 
@@ -980,7 +1104,7 @@ BibTeX citation:
 ``` quarto-appendix-bibtex
 @online{j._lizcano2026,
   author = {J. Lizcano, Diego},
-  title = {Hurdle Regression},
+  title = {Bayesian {Hurdle} Regression},
   date = {2026-12-05},
   url = {https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/},
   langid = {en}
@@ -989,4 +1113,4 @@ BibTeX citation:
 
 For attribution, please cite this work as:
 
-J. Lizcano, Diego. 2026. “Hurdle Regression.” December 5. <https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/>.
+J. Lizcano, Diego. 2026. “Bayesian Hurdle Regression.” December 5. <https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/>.

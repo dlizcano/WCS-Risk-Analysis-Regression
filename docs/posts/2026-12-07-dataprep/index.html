@@ -803,7 +803,7 @@ https://badge.dimensions.ai/
 <span><span class="va">df_list</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html">list</a></span><span class="op">(</span><span class="va">elev</span>, <span class="va">tree_cov</span>, <span class="va">slope</span>, <span class="va">aspect</span>, <span class="va">roughness</span>, <span class="va">flii</span>, <span class="va">population</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Left join all dataframes by "id" (can swap with full_join, inner_join, etc.)</span></span>
-<span><span class="va">raster_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://purrr.tidyverse.org/reference/reduce.html">reduce</a></span><span class="op">(</span><span class="va">df_list</span>, <span class="va">left_join</span>, by <span class="op">=</span> <span class="st">"ID"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span><span class="va">raster_df</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/purrr/man/reduce.html">reduce</a></span><span class="op">(</span><span class="va">df_list</span>, <span class="va">left_join</span>, by <span class="op">=</span> <span class="st">"ID"</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="callout callout-style-default callout-important callout-titled">

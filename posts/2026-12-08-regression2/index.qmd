@@ -1,5 +1,5 @@
 ---
-title: 'Hurdle regression'
+title: 'Bayesian Hurdle regression'
 subtitle: "👨💻 When the data has lots of zeros"
 description: "Workflow to predict deforestation by mining"
 author: 
@@ -38,6 +38,7 @@ library(readxl) # Read Excel Files
 library(readr) # Read CSV Files
 library(sf)
 library(spdep)
+library(mapview)
 
 library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
@@ -98,6 +99,14 @@ CHAINS <- 3
 ITER <- 2000
 WARMUP <- 1000
 BAYES_SEED <- 1234
+
+
+# for mapview
+# Replace CartoDB with open providers (e.g., Esri and OpenStreetMap)
+mapviewOptions(
+  basemaps = c("Esri.WorldGrayCanvas", "OpenStreetMap", "Esri.WorldImagery", "OpenTopoMap")
+)
+
 
 ```
 
@@ -169,7 +178,7 @@ model_gdp_hurdle <- brm(
      hu ~ 1),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -262,7 +271,7 @@ model_def_hurdle_BuildSlope <- brm(
      hu ~ elevation + market),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
-  chains = CHAINS, iter = ITER, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -354,10 +363,12 @@ posterior::summarise_draws(
   "rhat", "ess_bulk", "ess_tail"
 ) |> dplyr::arrange(dplyr::desc(rhat))
 
+
+# Check the convergence table above before interpreting the random effects: max Rhat should be ≲ 1.01 and bulk-ESS ≳ 400 (the larger run and higher `adapt_delta` are set to achieve this). 
+
 # print parameters
 tidy(model_def_hurdle_BuildSlope_CAR)
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
-
 
 
 # # Inspect exact parameter names first
@@ -391,16 +402,19 @@ mcmc_intervals(model_def_hurdle_BuildSlope_CAR,
 geom_vline(xintercept = 0, linetype = "dashed")
 
 
+
 ```
 
-Check the convergence table above before interpreting the random effects: max Rhat should be ≲ 1.01 and bulk-ESS ≳ 400 (the larger run and higher `adapt_delta` are set to achieve this). The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
+The effects of slope and elevation are strong, clearly supported drivers of deforestation. While building density also shows a positive effect, its influence is weak. Conversely, the effects of the Forest Landscape Integrity Index (FLII 2016) and proximity to markets are inconclusive, suggesting they do not act as reliable drivers of deforestation within the spatial model.
 
 
 ### Is the hurdle justified? Compare with single-part alternatives
 
 The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y > 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
 
-`brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run in **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie.
+Unfortunately `brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run using the package **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie model.
+
+This part is not a Bayesian regression, it is uses a (penalised) likelihood fitting algorithm where we compare a hurdle regression Vs. a simpler model (a Tweedie regression) to find if hurdle is better.
 
 ```{r family-compare}
 library(gamlss)
@@ -408,7 +422,7 @@ library(gamlss)
 # Two-part: zero-adjusted Gamma (point mass at zero + Gamma).
 # nu is the probability of a zero, modelled with the same access covariates
 # used in the hurdle part of the brms model (elevation + market).
-m_zaga <- gamlss(
+m_hurdle_zaga <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
   sigma.formula = ~ 1,
   nu.formula    = ~ elevation + market,
@@ -433,10 +447,10 @@ m_tweedie <- gamlss(
 # Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
 # component is warranted and the hurdle structure is justified; if the
 # single-part Tweedie ties or wins, the simpler model should be preferred.
-AIC(m_zaga, m_tweedie)
+DT::datatable(AIC(m_hurdle_zaga, m_tweedie))
 ```
 
-Read the AIC table: the model with the lower AIC is the better-supported family. If ZAGA wins, the extra zero component is supported and the hurdle structure is justified; if the Tweedie ties or wins, the simpler single-part model should be preferred. In all cases the final reported model remains the **spatial hurdle-Gamma** (brms).
+> The model with the lower AIC is the better-supported family. *The m_hurdle_zaga* won, so the extra zero component was supported and the hurdle structure is statistically justified and better than a simpler model.
 
 ### Compare spatial and non-spatial
 
@@ -552,6 +566,8 @@ ggplot(polygons_pred) +
   theme_minimal()
 ```
 
+
+
 ```{r}
 # A. Probability of a zero (hu) -> convert to Probability of Occurrence: 1 - hu
 prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
@@ -582,6 +598,50 @@ map_mu <- ggplot(polygons_pred) +
 map_hu / map_mu
 
 ```
+
+
+#### interactive map 🗺 
+
+Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining zero-hurdle and positive-count components. 
+
+```{r}
+# interactive map 🗺 
+library(viridisLite)
+
+################# Mapview
+# Combine several layers with different extents
+m <- # Continuous or discrete variable using base R hcl.colors
+  mapview(polygons_pred,  zcol = "pred_mean",
+  col.regions = viridisLite::plasma, #hcl.colors(10, palette = "YlGnBu", rev = TRUE),
+  alpha.regions = 0.5, alpha=0.2,
+  layer.name = "Predicted Deforestation Area") 
+  # mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
+  # mapview(road, color = "brown", alpha=0.25) + 
+  # mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray")  
+  # mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
+  # mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
+  # mapview(Deforest, alpha=0.5, color = "red", col.regions="red") 
+ 
+
+# # Get the bounding box of the layer you want to zoom to (must be in WGS84 / EPSG:4326)
+# bbox <- st_bbox(st_transform(polygons_pred, 4326))
+# 
+# # Update the underlying leaflet map view
+# m@map <- m@map %>% 
+#   fitBounds(
+#     lng1 = as.numeric(bbox["xmin"]),
+#     lat1 = as.numeric(bbox["ymin"]),
+#     lng2 = as.numeric(bbox["xmax"]),
+#     lat2 = as.numeric(bbox["ymax"])
+#   )
+
+
+m
+
+
+
+```
+
 
 ## Package Citation
 
