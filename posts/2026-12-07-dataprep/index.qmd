@@ -32,7 +32,7 @@ library(styler) # Non-Invasive Pretty Printing of R Code
 The table below summarizes each variable: what it measures, its data source and year, and its role in the final model.
 
 | Variable | What it measures | Source (year) | Role in the model |
-|---|---|---|---|
+|------------------|------------------|------------------|------------------|
 | Deforested area | Forest area cleared by mining per hexagon (m²) | MAAP (2026) | Response |
 | Elevation | Height above sea level (m) | SRTM DEM | In final model |
 | Slope | Terrain steepness (°) | Derived from DEM | In final model |
@@ -346,7 +346,7 @@ raster_df <- reduce(df_list, left_join, by = "ID")
 
 ```
 
-::: {.callout-important}
+::: callout-important
 Using percent tree cover and the Forest Landscape Integrity Index (FLII) to predict mining risks circular reasoning: part of the “forest loss” is the outcome itself, so a strong tree-cover effect is partly the deforestation we are trying to explain. Unless we use pre-disturbance baselines (for example, 2010–2015), the model describes a correlation or a present-day snapshot, not a causal explanation — and this must be stated explicitly.
 :::
 
@@ -537,7 +537,7 @@ grid_poly <- hexagons %>%
 
 #############################
 #### save hexagons
-st_write(grid_poly, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")
+# st_write(grid_poly, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")
 ########################
 deforest_union <- Deforest %>%
   st_make_valid() %>%

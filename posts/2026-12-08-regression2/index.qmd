@@ -143,19 +143,17 @@ hexagons_sf <- hexagons_sf |> left_join(regre_table, by="ID")
 
 ## Hurdle regression model
 
-Most hexagons have no mining at all, and those that do vary widely in how much forest was cleared. A **hurdle model** handles this in two steps: it first models whether deforestation occurs (yes/no), then models how much area is cleared given that it occurs. This lets different factors drive each step, and stops a single model being dominated by the many zeros.
+Deforestation data can have two possible outcomes: zero (no deforestation) or a positive value (the area deforested). Most hexagons have no deforestation at all, and those that do vary widely in how much forest was cleared. A **hurdle model** handles this in two steps: it first models whether deforestation occurs (yes/no), then models how much area is cleared given that it occurs. This lets different factors drive each step, and stops a single model being dominated by the many zeros. This distinction is particularly useful because the factors influencing whether deforestation occurs may differ from those influencing how much forest is cleared once deforestation takes place. Nevertheless, some explanatory variables or model terms can be shared between the two components.
 
-- **Zero part (`hu`)**: a logistic model for the probability that a hexagon has no deforestation (the “hurdle”). A positive coefficient means a *higher* probability of zero — that is, a lower chance of being mined.
-- **Positive part**: a Gamma model for the amount of deforested area, fitted only to hexagons where deforestation occurred.
+- **Hurdle (zero vs. positive) component:** This is a binary model, typically logistic regression, that estimates the probability of crossing the hurdle (i.e., observing a positive outcome rather than zero). A positive coefficient indicates a higher probability of a positive outcome, meaning a greater likelihood of deforestation and a lower likelihood of observing no deforestation.
+- **Positive-outcome component:** This component models the magnitude of the response, conditional on the outcome being greater than zero. Depending on the nature of the response variable, this can be a zero-truncated count model (e.g., truncated Poisson or negative binomial) or a continuous-response model (e.g., Gamma regression) to estimate the amount of deforested area among observations where deforestation occurred, fitted only to hexagons where deforestation occurred.
 
-::: {.callout-note}
-**How to read the results.** Coefficients are on the log scale. In the positive part, `exp(coefficient)` is a ratio: 1.0 means no effect and values below 1 mean less deforested area. In the zero part, the coefficient describes how the probability of *no deforestation* changes. We treat a factor as supported when its 95% credible interval excludes zero.
-:::
+
 
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
+Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above \~400.
 :::
 
 ### Intercept-only hurdle model
@@ -265,6 +263,11 @@ $$\begin{aligned}
 \end{aligned}$$
 
 where $\text{logit}(\pi_i)$ models the probability of zero (no deforestation) and $\log(\mu_i)$ models the mean deforested area when deforestation occurs.
+
+::: callout-note
+**How to read the results.** Coefficients are on the log scale. In the positive part, `exp(coefficient)` is a ratio: 1.0 means no effect and values below 1 mean less deforested area. In the zero part, the coefficient describes how the probability of *no deforestation* changes. We treat a factor as supported when its 95% credible interval excludes zero.
+:::
+
 
 ```{r}
 model_def_hurdle_BuildSlope <- brm(
@@ -406,12 +409,11 @@ geom_vline(xintercept = 0, linetype = "dashed")
 
 ```
 
-Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is mined at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence. The Forest Landscape Integrity Index (FLII 2016) and distance to markets are inconclusive and do not act as reliable drivers of deforestation in the spatial model.
-
+Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence. The Forest Landscape Integrity Index (FLII 2016) and distance to markets are inconclusive and do not act as reliable drivers of deforestation in the spatial model.
 
 ### Is the hurdle justified? Compare with single-part alternatives
 
-The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y > 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
+The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y \> 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
 
 Unfortunately `brms` 2.24 does not implement a Tweedie (or zero-inflated Gamma) family, so this adequacy check is run using the package **`gamlss`**, on the same response and fixed effects: a zero-adjusted Gamma (two-part: point mass at zero + Gamma) versus a single-part Tweedie model.
 
@@ -423,7 +425,7 @@ library(gamlss)
 # Two-part: zero-adjusted Gamma (point mass at zero + Gamma).
 # nu is the probability of a zero, modelled with the same access covariates
 # used in the hurdle part of the brms model (elevation + market).
-m_hurdle_zaga <- gamlss(
+m_hurdle <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
   sigma.formula = ~ 1,
   nu.formula    = ~ elevation + market,
@@ -448,10 +450,10 @@ m_tweedie <- gamlss(
 # Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
 # component is warranted and the hurdle structure is justified; if the
 # single-part Tweedie ties or wins, the simpler model should be preferred.
-DT::datatable(AIC(m_hurdle_zaga, m_tweedie))
+DT::datatable(AIC(m_hurdle, m_tweedie))
 ```
 
-> The model with the lower AIC is the better-supported family. The zero-adjusted (two-part) model, `m_hurdle_zaga`, had the lower AIC, so the extra zero component is supported and the hurdle structure is statistically justified over a simpler single-part model.
+> The model with the lower AIC is the better-supported family. The zero-adjusted (two-part) model, `m_hurdle`, had the lower AIC, so the extra zero component is supported and the hurdle structure is statistically justified over a simpler single-part model.
 
 ### Compare spatial and non-spatial
 
@@ -567,8 +569,6 @@ ggplot(polygons_pred) +
   theme_minimal()
 ```
 
-
-
 ```{r}
 # A. Probability of a zero (hu) -> convert to Probability of Occurrence: 1 - hu
 prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
@@ -600,10 +600,9 @@ map_hu / map_mu
 
 ```
 
+#### interactive map 🗺
 
-#### interactive map 🗺 
-
-Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining the zero-hurdle and positive-area components. 
+Predicted Expected Deforestation Area (Hurdle-Gamma CAR). Combining the zero-hurdle and positive-area components.
 
 ```{r}
 # interactive map 🗺 
@@ -642,7 +641,6 @@ m
 
 
 ```
-
 
 ## Package Citation
 
