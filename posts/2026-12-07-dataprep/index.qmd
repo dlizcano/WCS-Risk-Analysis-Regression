@@ -104,22 +104,24 @@ PA <- st_read("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/
 pop_den <- terra::rast("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/data/2026_Pop_Density/ecu_pop_2026_CN_100m_R2025A_v1.tif") |> project(crs(Deforest))
 
 
+# We used the following layers:
+# 
+# - Deforestation by alluvial mining.
+# - Area of interest: four Napo river basins plus sector C.
+# - Hexagons of 100 hectares each (our unit of analysis).
+# - Urban areas, mainly infrastructure mapped by MapBiomas.
+# - Rivers: single-line and double-line layers.
+# - Populated places from Google (of limited quality).
+# - Fuel stations and markets from OpenStreetMap.
+# - Roads from OpenStreetMap.
+# - Buildings from OpenStreetMap.
+# - Protected areas from WDPCA.
+# - Population density, as the mean over 100 m × 100 m cells.
+
 
 ```
 
-We used the following layers:
 
-- Deforestation by alluvial mining.
-- Area of interest: four Napo river basins plus sector C.
-- Hexagons of 100 hectares each (our unit of analysis).
-- Urban areas, mainly infrastructure mapped by MapBiomas.
-- Rivers: single-line and double-line layers.
-- Populated places from Google (of limited quality).
-- Fuel stations and markets from OpenStreetMap.
-- Roads from OpenStreetMap.
-- Buildings from OpenStreetMap.
-- Protected areas from WDPCA.
-- Population density, as the mean over 100 m × 100 m cells.
 
 ```{r eval=FALSE, echo=FALSE}
 
@@ -183,11 +185,11 @@ tm_shape(road) +
 # Combine several layers with different extents
 m <- mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions="salmon") +
   mapview(road, color = "brown", alpha=0.25) + 
-  mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray") + 
+  #mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray") + 
   mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
   mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
   mapview(Deforest, alpha=0.5, color = "red", col.regions="red") +
-  mapview(urban_area, alpha=0.5, alpha.regions = 0.2, color = "gold", col.regions="gold")  
+  #mapview(urban_area, alpha=0.5, alpha.regions = 0.2, color = "gold", col.regions="gold")  
     
 
   

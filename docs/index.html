@@ -7,9 +7,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Diego Lizcano">
-<meta name="description" content="Gold Mining and Deforestation. Risk Analysis Using a Bayesian Gamma Hurdle Regression Model for the Napo River in Ecuador">
+<meta name="description" content="Gold mining and deforestation: a risk analysis using a Bayesian hurdle-Gamma regression model for the Napo River basin, Ecuador">
 
-<title>Gold Mining and Deforestation. Risk Analysis</title>
+<title>Gold Mining and Deforestation: A Risk Analysis</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -160,12 +160,14 @@ window.Quarto = {
 </script>
 
 <link rel="stylesheet" href="styles.css">
-<link rel="alternate" type="application/rss+xml" title="Gold Mining and Deforestation. Risk Analysis" href="index.xml" data-external="1"><meta property="og:title" content="Gold Mining and Deforestation. Risk Analysis">
+<link rel="alternate" type="application/rss+xml" title="Gold Mining and Deforestation: A Risk Analysis" href="index.xml" data-external="1"><meta property="og:title" content="Gold Mining and Deforestation: A Risk Analysis">
+<meta property="og:description" content="GIS | Spatial models | Data visualization | R enthusiast">
 <meta property="og:image" content="https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/img/preview.png">
-<meta property="og:site_name" content="Gold Mining and Deforestation. Risk Analysis">
+<meta property="og:site_name" content="Gold Mining and Deforestation: A Risk Analysis">
 <meta property="og:image:height" content="930">
 <meta property="og:image:width" content="1746">
-<meta name="twitter:title" content="Gold Mining and Deforestation. Risk Analysis">
+<meta name="twitter:title" content="Gold Mining and Deforestation: A Risk Analysis">
+<meta name="twitter:description" content="GIS | Spatial models | Data visualization | R enthusiast">
 <meta name="twitter:image" content="https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/img/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
@@ -348,7 +350,7 @@ window.Quarto = {
       <div class="navbar-container container-fluid">
       <div class="navbar-brand-container mx-auto">
     <a class="navbar-brand" href="./index.html">
-    <span class="navbar-title">Gold Mining and Deforestation. Risk Analysis</span>
+    <span class="navbar-title">Gold Mining and Deforestation: A Risk Analysis</span>
     </a>
   </div>
           <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" aria-expanded="false" aria-label="Toggle navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
@@ -385,7 +387,13 @@ window.Quarto = {
 <!-- sidebar -->
 <!-- margin-sidebar -->
     <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">On this page</h2>
+   
+  <ul>
+  <li><a href="#how-the-analysis-is-organised" id="toc-how-the-analysis-is-organised" class="nav-link active" data-scroll-target="#how-the-analysis-is-organised">How the analysis is organised</a></li>
+  </ul>
+</nav>
     <h5 class="quarto-listing-category-title">Categories</h5><div class="quarto-listing-category category-default"><div class="category" data-category="">All <span class="quarto-category-count">(3)</span></div><div class="category" data-category="QUlD">AIC <span class="quarto-category-count">(1)</span></div><div class="category" data-category="QmF5ZXM=">Bayes <span class="quarto-category-count">(1)</span></div><div class="category" data-category="RGVmb3Jlc3RhdGlvbg==">Deforestation <span class="quarto-category-count">(1)</span></div><div class="category" data-category="ZHJlZGdl">dredge <span class="quarto-category-count">(1)</span></div><div class="category" data-category="RWN1YWRvcg==">Ecuador <span class="quarto-category-count">(1)</span></div><div class="category" data-category="Z2FtbWE=">gamma <span class="quarto-category-count">(1)</span></div><div class="category" data-category="R0lT">GIS <span class="quarto-category-count">(1)</span></div><div class="category" data-category="SHVyZGxlJTIwbW9kZWw=">Hurdle model <span class="quarto-category-count">(1)</span></div><div class="category" data-category="TWFwcw==">Maps <span class="quarto-category-count">(1)</span></div><div class="category" data-category="TmFwbw==">Napo <span class="quarto-category-count">(1)</span></div><div class="category" data-category="Ug==">R <span class="quarto-category-count">(3)</span></div><div class="category" data-category="c3BhdGlhbA==">spatial <span class="quarto-category-count">(1)</span></div><div class="category" data-category="emVybyUyMGluZmxhdGVk">zero inflated <span class="quarto-category-count">(1)</span></div></div></div>
 <!-- main -->
 <main class="content quarto-banner-title-block column-page-left" id="quarto-document-content" tabindex="-1">
@@ -394,13 +402,36 @@ window.Quarto = {
 
 
 
+<p>This project examines where alluvial gold mining has cleared forest in the Napo River basin, Ecuador, and which landscape and access factors best explain that pattern. We work with 745 hexagons of 100 hectares (about 1 km²) and model the deforested area with a Bayesian two-part (hurdle) model that also accounts for spatial dependence between neighbouring hexagons.</p>
+<section id="how-the-analysis-is-organised" class="level2">
+<h2 class="anchored" data-anchor-id="how-the-analysis-is-organised">How the analysis is organised</h2>
+<p>The work is presented in three posts that follow the analysis from raw spatial data to a predictive map:</p>
+<ol type="1">
+<li><a href="../2026-12-07-dataprep/">Data preparation</a> — building the 100-ha analysis units and extracting every covariate (terrain, forest condition, population, roads, rivers, markets, buildings) with R.</li>
+<li><a href="../2026-12-07-regression1/">Finding the best predictors</a> — screening correlated variables, comparing distributions, and selecting candidate predictors.</li>
+<li><a href="../2026-12-08-regression2/">Bayesian hurdle regression</a> — modelling occurrence and amount separately, adding spatial random effects, checking that the hurdle is justified, and mapping predicted risk.</li>
+</ol>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+Note
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><strong>What this analysis does — and does not — show.</strong> It describes where mining-related deforestation is concentrated and which factors are associated with it. Because some covariate layers date from the mining period or later, these are present-day (nowcast) associations rather than proof of cause.</p>
+</div>
+</div>
 
 
 
+</section>
 
 <div class="quarto-listing quarto-listing-container-grid" id="listing-listing">
 <div class="list grid quarto-listing-cols-3">
-<div class="g-col-1" data-index="0" data-categories="UiUyQ3NwYXRpYWwlMkNHSVMlMkNOYXBvJTJDRWN1YWRvciUyQ01hcHM=" data-listing-date-sort="1796619600000" data-listing-file-modified-sort="1797623385957" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="15" data-listing-word-count-sort="2926">
+<div class="g-col-1" data-index="0" data-categories="UiUyQ3NwYXRpYWwlMkNHSVMlMkNOYXBvJTJDRWN1YWRvciUyQ01hcHM=" data-listing-date-sort="1796619600000" data-listing-file-modified-sort="1797715883716" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="17" data-listing-word-count-sort="3224">
 <a href="./posts/2026-12-07-dataprep/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">
@@ -408,7 +439,7 @@ window.Quarto = {
 </p>
 <div class="card-body post-contents">
 <h5 class="no-anchor card-title listing-title">
-Data Preparation to extracting covariates for the regression analyses
+Data preparation: extracting covariates for the regression analysis
 </h5>
 <div class="listing-categories">
 
@@ -426,7 +457,7 @@ Data Preparation to extracting covariates for the regression analyses
 
 </div>
 <div class="card-text listing-description">
-<p>Workflow from mapping data to extract the relevent info per hexagon</p>
+<p>Workflow from mapping data to extracting the relevant information for each hexagon</p>
 </div>
 <div class="card-attribution card-text-small justify">
 <div class="listing-author">
@@ -439,7 +470,7 @@ Dec 7, 2026
 </div>
 </div></a>
 </div>
-<div class="g-col-1" data-index="1" data-categories="UiUyQ0FJQyUyQ2RyZWRnZSUyQ3plcm8lMjBpbmZsYXRlZCUyQ2dhbW1h" data-listing-date-sort="1796533200000" data-listing-file-modified-sort="1797455987522" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2050">
+<div class="g-col-1" data-index="1" data-categories="UiUyQ0FJQyUyQ2RyZWRnZSUyQ3plcm8lMjBpbmZsYXRlZCUyQ2dhbW1h" data-listing-date-sort="1796533200000" data-listing-file-modified-sort="1797684235438" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="11" data-listing-word-count-sort="2069">
 <a href="./posts/2026-12-07-regression1/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">
@@ -463,7 +494,7 @@ Finding the best predictors
 
 </div>
 <div class="card-text listing-description">
-<p>Workflow from covariates table to select the best predictors for deforestation area by mining</p>
+<p>Workflow from the covariate table to selecting the best predictors of mining-related deforestation area</p>
 </div>
 <div class="card-attribution card-text-small justify">
 <div class="listing-author">
@@ -476,7 +507,7 @@ Dec 6, 2026
 </div>
 </div></a>
 </div>
-<div class="g-col-1" data-index="2" data-categories="UiUyQ0RlZm9yZXN0YXRpb24lMkNIdXJkbGUlMjBtb2RlbCUyQ0JheWVz" data-listing-date-sort="1796446800000" data-listing-file-modified-sort="1797624970105" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="16" data-listing-word-count-sort="3118">
+<div class="g-col-1" data-index="2" data-categories="UiUyQ0RlZm9yZXN0YXRpb24lMkNIdXJkbGUlMjBtb2RlbCUyQ0JheWVz" data-listing-date-sort="1796446800000" data-listing-file-modified-sort="1797715421916" data-listing-date-modified-sort="NaN" data-listing-reading-time-sort="17" data-listing-word-count-sort="3302">
 <a href="./posts/2026-12-08-regression2/index.html" class="quarto-grid-link no-external-icon">
 <div class="quarto-grid-item card h-100 card-left">
 <p class="card-img-top">

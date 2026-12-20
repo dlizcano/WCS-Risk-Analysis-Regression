@@ -177,7 +177,7 @@ model_gdp_hurdle <- brm(
      hu ~ 1),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
-  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -275,7 +275,7 @@ model_def_hurdle_BuildSlope <- brm(
      hu ~ elevation + market),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
-  chains = CHAINS, iter = ITER*2, warmup = WARMUP, seed = BAYES_SEED,
+  chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
   silent = 2
 )
 
@@ -351,7 +351,7 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   family = hurdle_gamma(link = "log", link_hu = "logit"),
   # More iterations + higher adapt_delta to keep bulk-ESS above ~400 on the
   # spatial random effects (the previous run had a few parameters near 70-100).
-  chains = 4,
+  chains = 3,
   iter = 4000,
   warmup = 2000,
   cores = 6,
