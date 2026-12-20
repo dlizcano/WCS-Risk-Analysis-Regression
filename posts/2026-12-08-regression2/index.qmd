@@ -3,7 +3,7 @@ title: 'Bayesian Hurdle regression'
 subtitle: "👨💻 When the data has lots of zeros"
 description: "Workflow to predict deforestation by mining"
 author: 
-  - name: 'Diego J. Lizcano'
+  - name: 'Diego Lizcano'
     orcid: 0000-0002-9648-0576
     affiliation: "WCS"
     # affiliation-url: "https://wildmon.ai/team"

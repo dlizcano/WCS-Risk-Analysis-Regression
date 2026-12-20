@@ -3,7 +3,7 @@ title: 'Data preparation: extracting covariates for the regression analysis'
 subtitle: "👨💻 Preparing the spatial data"
 description: "Workflow from mapping data to extracting the relevant information for each hexagon"
 author: 
-  - name: 'Diego J. Lizcano'
+  - name: 'Diego Lizcano'
     orcid: 0000-0002-9648-0576
     affiliation: "WCS"
     # affiliation-url: "https://wildmon.ai/team"
@@ -188,7 +188,7 @@ m <- mapview(area, alpha=0.5, alpha.regions = 0.1, color = "salmon", col.regions
   #mapview(buildings, alpha=0.5, alpha.regions = 0.2, color = "gray", col.regions="gray") + 
   mapview(PA, alpha=0.5, alpha.regions = 0.2, color = "green", col.regions="green") + 
   mapview(hexagons, alpha=0.5, alpha.regions = 0.2, color = "purple", col.regions="purple") + 
-  mapview(Deforest, alpha=0.5, color = "red", col.regions="red") +
+  mapview(Deforest, alpha=0.5, color = "red", col.regions="red") 
   #mapview(urban_area, alpha=0.5, alpha.regions = 0.2, color = "gold", col.regions="gold")  
     
 

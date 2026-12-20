@@ -18,7 +18,7 @@ The work is presented in three posts that follow the analysis from raw spatial d
 
 Workflow from mapping data to extracting the relevant information for each hexagon
 
-Diego J. Lizcano
+Diego Lizcano
 
 Dec 7, 2026
 
@@ -28,7 +28,7 @@ Dec 7, 2026
 
 Workflow from the covariate table to selecting the best predictors of mining-related deforestation area
 
-Diego J. Lizcano
+Diego Lizcano
 
 Dec 6, 2026
 
@@ -38,7 +38,7 @@ Dec 6, 2026
 
 Workflow to predict deforestation by mining
 
-Diego J. Lizcano
+Diego Lizcano
 
 Dec 5, 2026
 

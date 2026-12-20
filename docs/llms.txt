@@ -4,4 +4,7 @@
 
 ## Pages
 
+- [Bayesian Hurdle regression](https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/index.llms.md)
+- [Data preparation: extracting covariates for the regression analysis](https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/index.llms.md)
 - [index](https://dlizcano.github.io/cameratrap/index.llms.md)
+- [Finding the best predictors](https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/index.llms.md)

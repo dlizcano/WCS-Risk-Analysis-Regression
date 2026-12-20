@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
+    <loc>https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/index.html</loc>
+    <lastmod>2026-12-20T06:26:11.862Z</lastmod>
+  </url>
+  <url>
+    <loc>https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/index.html</loc>
+    <lastmod>2026-12-20T06:26:04.845Z</lastmod>
+  </url>
+  <url>
     <loc>https://dlizcano.github.io/cameratrap/index.html</loc>
     <lastmod>2026-12-19T21:31:33.465Z</lastmod>
+  </url>
+  <url>
+    <loc>https://dlizcano.github.io/cameratrap/posts/2026-12-07-regression1/index.html</loc>
+    <lastmod>2026-12-20T06:26:41.569Z</lastmod>
   </url>
 </urlset>

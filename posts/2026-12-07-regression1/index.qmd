@@ -3,7 +3,7 @@ title: 'Finding the best predictors'
 subtitle: "👨💻 Regression analysis"
 description: "Workflow from the covariate table to selecting the best predictors of mining-related deforestation area"
 author: 
-  - name: 'Diego J. Lizcano'
+  - name: 'Diego Lizcano'
     orcid: 0000-0002-9648-0576
     affiliation: "WCS"
     # affiliation-url: "https://wildmon.ai/team"
@@ -155,7 +155,8 @@ corrplot::corrplot(
   diag = FALSE
 )
 ```
-`pub_building` is a distance; `buildings` is a count per hexagon.  
+
+`pub_building` is a distance; `buildings` is a count per hexagon.
 
 #### Highly correlated variables:
 
@@ -163,7 +164,7 @@ corrplot::corrplot(
 print(correlated_pairs[order(-abs(correlated_pairs$r)), ])
 ```
 
-Let's remove roughness and deforestation_percent, because each duplicates another variable (roughness closely mirrors slope, and the percentage is a rescaled version of the area). 
+Let's remove roughness and deforestation_percent, because each duplicates another variable (roughness closely mirrors slope, and the percentage is a rescaled version of the area).
 
 ## Distribution of deforestation area by mining on 100 ha hexagons
 
@@ -229,7 +230,7 @@ plot_dist_unlogged
 plot_dist_logged
 ```
 
-The deforested area resembles a Gamma, log-normal, or zero-inflated Beta distribution. Let's test each one, first on the continuous (> 0) subset.
+The deforested area resembles a Gamma, log-normal, or zero-inflated Beta distribution. Let's test each one, first on the continuous (\> 0) subset.
 
 ```{r}
 
@@ -288,21 +289,17 @@ plot(simulateResiduals(m_gamma))
 plot(simulateResiduals(m_lognorm))
 ```
 
-###  Zero-Inflated Beta
+### Zero-Inflated Beta
 
 ```{r}
 plot(simulateResiduals(m_zib))
 ```
-Note that the zero-inflated Beta was fitted to the whole dataset with a constant zero-inflation term (~1). All three distributions used the same covariates: buildings + slope + road.
 
-
+Note that the zero-inflated Beta was fitted to the whole dataset with a constant zero-inflation term (\~1). All three distributions used the same covariates: buildings + slope + road.
 
 ::: {.callout-tip appearance="simple"}
 The Gamma distribution is the best fit for the deforested area.
 :::
-
-
-
 
 ## Which covariate predicts Deforestation area the best?
 
@@ -310,7 +307,7 @@ Information-theoretic approaches provide methods for model selection and multi-m
 
 We now compare candidate models using information-theoretic selection with AICc, the Akaike Information Criterion corrected for small samples.
 
-We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 14 + 91 = 105 models, not the full 2^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
+We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 14 + 91 = 105 models, not the full 2\^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
 
 We rank the models by AICc and average the best-supported ones to judge how consistently each covariate is selected.
 
@@ -348,11 +345,9 @@ summary(MuMIn::model.avg(res))
 plot(res)
 ```
 
-The graph shows how often each covariate was selected across the candidate models.  
+The graph shows how often each covariate was selected across the candidate models.
 
 The most frequently selected covariates were slope, roads, and number of buildings. Contrary to expectation, distance to river 1 and distance to river 2 were not good predictors of deforested area.
-
-
 
 ### Refitting the best model
 
@@ -370,8 +365,6 @@ sjPlot::tab_model((z1))
 modelplot(z1, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
-
-
 
 ```{r eval=FALSE, echo=FALSE}
 ### Checking best models assumptions
@@ -396,8 +389,6 @@ modelplot(z1, coef_omit = "Intercept") +
 # plot(out, type = "discrete_both")
 ```
 
-
-
 ```{r eval=FALSE, echo=FALSE}
 ### Let's see the trends
 visreg::visreg(z1,
@@ -407,7 +398,7 @@ visreg::visreg(z1,
 )
 ```
 
-### A global GLM with the better-performing covariates 
+### A global GLM with the better-performing covariates
 
 ```{r}
 global <- glm(
@@ -429,7 +420,6 @@ modelplot(global, coef_omit = "Intercept") +
 
 sjPlot::tab_model((global))
 ```
-
 
 ```{r, eval=FALSE, echo=FALSE}
 ## Adding interactions
@@ -456,15 +446,12 @@ z2 <- MASS::stepAIC(mod2, upper = ~., lower = ~1, direction = "both")
 sjPlot::tab_model((z2))
 ```
 
-
-
 ```{r, eval=FALSE, echo=FALSE}
 #### Model tends and interaction
 
 visreg::visreg(z2, xvar = c("slope", "road"))
 visreg::visreg2d(z2, "slope", "flii_2016")
 ```
-
 
 ### Stepwise model selection by AIC
 
@@ -480,8 +467,6 @@ out4 <- check_model(z3)
 # catepillar plot
 plot_model(z3, vline.color = "green", type = "std")
 ```
-
-
 
 ## Which model is the best?
 
@@ -505,22 +490,21 @@ DT::datatable(result)
 
 plot(result)
 ```
-> 
 
+> 
 
 ::: {.callout-tip appearance="simple"}
 ## The best-performing model
+
 The best model was `z3`: `deforested_area ~ buildings + road + slope + flii_2016`, with a Gamma distribution and a log link.
 :::
 
 With the model algebra equation:
 
-$$
-\begin{aligned}
+$$\begin{aligned}
 \text{Deforested Area}_i &\sim \text{Gamma}(\mu_i, \phi) \\
 \log(\mu_i) &= \beta_0 + \beta_1 \text{Buildings}_i + \beta_2 \text{Road}_i + \beta_3 \text{Slope}_i + \beta_4 \text{FLII}_{2016, i}
-\end{aligned}
-$$
+\end{aligned}$$
 
 ### Model trends for the best model
 
@@ -531,8 +515,6 @@ visreg::visreg(z3,
   scale = "response"
 )
 ```
-
-
 
 ## Logistic part
 
