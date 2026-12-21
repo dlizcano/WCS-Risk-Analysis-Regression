@@ -1,1 +1,1 @@
-Sitemap: https://dlizcano.github.io/cameratrap/sitemap.xml
+Sitemap: https://dlizcano.github.io/WCS-Risk-Analysis-Regression/sitemap.xml
