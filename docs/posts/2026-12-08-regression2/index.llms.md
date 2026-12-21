@@ -137,7 +137,7 @@ Deforestation data can have two possible outcomes: zero (no deforestation) or a 
 
 > **TIP:**
 >
-> Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
+> Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 4,000 iterations for the non-spatial fits, and 3 chains × 6,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above ~400.
 
 ### Intercept-only hurdle model
 
@@ -362,7 +362,7 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-3-2.png)](index_files/figure-html/unnamed-chunk-3-2.png)
 
-Slope and the number of public buildings matter most for the intensity of deforestation, while elevation and distance to urban area and distance markets matter for the probability of zero deforestation.
+Slope and the number of public buildings matter most for the intensity of deforestation, while elevation and distance to urban area matter for the probability of zero deforestation.
 
 #### Display conditional effects
 
@@ -423,8 +423,8 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   # More iterations + higher adapt_delta to keep bulk-ESS above ~400 on the
   # spatial random effects (the previous run had a few parameters near 70-100).
   chains = 3,
-  iter = 4000,
-  warmup = 2000,
+  iter = 6000,
+  warmup = 3000,
   cores = 6,
   silent = 2,
   backend = "cmdstanr", # optional, often faster
@@ -445,29 +445,29 @@ summary(model_def_hurdle_BuildSlope_CAR)
 #> Formula: deforested_area ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2") 
 #>          hu ~ elevation + urban + car(W, gr = ID, type = "bym2")
 #>    Data: hexagons_sf (Number of observations: 745) 
-#>   Draws: 3 chains, each with iter = 4000; warmup = 2000; thin = 1;
-#>          total post-warmup draws = 6000
+#>   Draws: 3 chains, each with iter = 6000; warmup = 3000; thin = 1;
+#>          total post-warmup draws = 9000
 #> 
 #> Correlation Structures:
 #>           Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> rhocar        0.79      0.20     0.26     0.99 1.00      779      948
-#> rhocar_hu     0.98      0.02     0.92     1.00 1.01      985     1540
-#> sdcar         0.71      0.24     0.20     1.18 1.00      365      340
-#> sdcar_hu      7.21      1.67     4.62    11.14 1.00     1134     2306
+#> rhocar        0.79      0.20     0.26     0.99 1.00     1307     1386
+#> rhocar_hu     0.98      0.02     0.92     1.00 1.00     1692     2834
+#> sdcar         0.69      0.24     0.20     1.17 1.01      574      468
+#> sdcar_hu      7.13      1.74     4.42    11.15 1.00     1467     3126
 #> 
 #> Regression Coefficients:
 #>              Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> Intercept       11.39      1.19     8.97    13.62 1.01      423     1124
-#> hu_Intercept   -15.60      5.37   -27.52    -6.41 1.01      340      874
-#> buildings       -0.02      0.01    -0.03     0.00 1.00      936     2234
-#> slope           -0.16      0.06    -0.29    -0.03 1.00     1492     3232
-#> flii_2016        0.04      0.16    -0.25     0.35 1.01      471     1714
-#> hu_elevation     0.04      0.01     0.02     0.06 1.01      446     1092
-#> hu_urban         0.00      0.00    -0.00     0.00 1.01      699     1838
+#> Intercept       11.48      1.20     9.01    13.71 1.00      575     1838
+#> hu_Intercept   -15.53      5.60   -28.22    -6.35 1.00      594     1155
+#> buildings       -0.02      0.01    -0.03     0.00 1.00     2001     4167
+#> slope           -0.16      0.07    -0.29    -0.03 1.00     1819     4612
+#> flii_2016        0.03      0.16    -0.26     0.35 1.00      725     2798
+#> hu_elevation     0.04      0.01     0.02     0.06 1.00      757     1786
+#> hu_urban         0.00      0.00    -0.00     0.00 1.00     1302     2625
 #> 
 #> Further Distributional Parameters:
 #>       Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> shape     0.77      0.10     0.60     0.99 1.00      866     1870
+#> shape     0.77      0.10     0.60     0.98 1.00     1254     2369
 #> 
 #> Draws were sampled using sample(hmc). For each parameter, Bulk_ESS
 #> and Tail_ESS are effective sample size measures, and Rhat is the potential
@@ -479,13 +479,13 @@ tidy(model_def_hurdle_BuildSlope_CAR)
 #> # A tibble: 7 × 8
 #>   effect component group term             estimate std.error  conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.4       1.19       8.97e+0  13.6    
-#> 2 fixed  cond      NA    hu_(Intercept) -15.6       5.37      -2.75e+1  -6.41   
-#> 3 fixed  cond      NA    buildings       -0.0155    0.00952   -3.34e-2   0.00430
-#> 4 fixed  cond      NA    slope           -0.159     0.0650    -2.89e-1  -0.0321 
-#> 5 fixed  cond      NA    flii_2016        0.0425    0.155     -2.51e-1   0.354  
-#> 6 fixed  cond      NA    hu_elevation     0.0354    0.0107     1.75e-2   0.0592 
-#> 7 fixed  cond      NA    hu_urban         0.000615  0.000641  -5.69e-4   0.00199
+#> 1 fixed  cond      NA    (Intercept)     11.5       1.20       9.01e+0  13.7    
+#> 2 fixed  cond      NA    hu_(Intercept) -15.5       5.60      -2.82e+1  -6.35   
+#> 3 fixed  cond      NA    buildings       -0.0159    0.00936   -3.32e-2   0.00332
+#> 4 fixed  cond      NA    slope           -0.158     0.0662    -2.88e-1  -0.0274 
+#> 5 fixed  cond      NA    flii_2016        0.0317    0.157     -2.62e-1   0.350  
+#> 6 fixed  cond      NA    hu_elevation     0.0353    0.0112     1.74e-2   0.0612 
+#> 7 fixed  cond      NA    hu_urban         0.000588  0.000624  -5.54e-4   0.00192
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -493,15 +493,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    92641.57     | 7895.49 – 823253.27 |
+|  Intercept   |    100780.43    | 8173.04 – 897397.83 |
 | hu_Intercept |      0.00       |     0.00 – 0.00     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
 |    slope     |      0.85       |     0.75 – 0.97     |
-|  flii_2016   |      1.04       |     0.78 – 1.43     |
+|  flii_2016   |      1.03       |     0.77 – 1.42     |
 | hu_elevation |      1.03       |     1.02 – 1.06     |
 |   hu_urban   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.447      |                     |
+|   R² Bayes   |      0.445      |                     |
 
 Code
 
@@ -626,7 +626,7 @@ fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 print(fit_list)
 #>           model elpd_diff se_diff p_worse diag_diff diag_elpd
 #>     loo_spatial       0.0     0.0      NA                    
-#>  loo_nonspatial    -254.0    12.6    1.00
+#>  loo_nonspatial    -252.2    12.6    1.00
 ```
 
 The top row (elpd_diff = 0.0) is the higher-ranked model; the spatial model performs better.
@@ -811,7 +811,178 @@ m
 
 #### What if…
 
-Deforestation by mining occurs mainly mear urban areas and at low elevation. The extent of the deforested area by mining can be predicted by slope and number of public buildings (with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur?
+Deforestation by mining occurs mainly near urban areas and at low elevation. The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area?
+
+Code
+
+``` downlit
+
+# ═══════════════════════════════════════════════════════════════════════
+# Counterfactual: ¿Agregar edificios públicos en hexágonos de alto riesgo
+# reduce la deforestación? ¿Cuántos se necesitan?
+# ═══════════════════════════════════════════════════════════════════════
+#
+# ⚠️  ADVERTENCIA IMPORTANTE — Leer antes de interpretar:
+#
+# 1. En el modelo CAR espacial, β_buildings = -0.0155 con 
+#    95% CI = [-0.0334, +0.00430]. El intervalo CRUZA CERO: incluye
+#    valores positivos (edificios → MÁS deforestación). El efecto NO es
+#    estadísticamente distinguible de cero. Este análisis es EXPLORATORIO.
+#
+# 2. Convergencia: sdcar (Bulk_ESS = 365) y hu_Intercept (Bulk_ESS = 340)
+#    están por debajo del umbral recomendado de 400.
+#
+# 3. buildings solo afecta la parte positiva (área | deforestación > 0),
+#    NO modifica la probabilidad de que haya deforestación (parte hurdle).
+# ── 1. Extraer β_buildings de los draws posteriores ──────────────────
+post <- as_draws_df(model_def_hurdle_BuildSlope_CAR) |> 
+  dplyr::select(.draw, b_buildings)
+beta_mean <- mean(post$b_buildings)       # point estimate
+beta_q    <- quantile(post$b_buildings, c(0.05, 0.5, 0.95))
+# Efecto por edificio (escala original)
+cat(str_glue(
+  "β_buildings = {round(beta_mean, 4)} ",
+  "[{round(beta_q[1], 4)}, {round(beta_q[3], 4)}]",
+  "Por edificio adicional → área × {round(exp(beta_mean), 4)} ",
+  "({round((1 - exp(beta_mean)) * 100, 2)}% de cambio en parte positiva)\n" #,
+  #"Pero la incertidumbre incluye desde {round((1 - exp(beta_q[3])) * 100, 2)}% ",
+  #"de disminución hasta {round((exp(beta_q[1]) - 1) * 100, 2)}% ",
+  #"de AUMENTO\n\n"
+))
+#> β_buildings = -0.0159 [-0.0307, 2e-04]Por edificio adicional → área × 0.9842 (1.58% de cambio en parte positiva)
+# ── 2. Predicciones baseline del modelo CAR ──────────────────────────
+pred_baseline <- posterior_epred(model_def_hurdle_BuildSlope_CAR)
+baseline_total <- rowSums(pred_baseline)  # total m² esperados por draw
+bl_mean <- mean(baseline_total) / 10000   # hectáreas
+bl_low  <- quantile(baseline_total, 0.05) / 10000
+bl_high <- quantile(baseline_total, 0.95) / 10000
+cat(str_glue(
+  "Deforestación total esperada: {round(bl_mean)} ha ",
+  "[{round(bl_low)}–{round(bl_high)} ha]\n"
+))
+#> Deforestación total esperada: 1652 ha [1363–1996 ha]
+# ── 3. Hexágonos de alto riesgo (top 25%) ────────────────────────────
+hex_mean_pred <- colMeans(pred_baseline)
+high_risk <- which(hex_mean_pred >= quantile(hex_mean_pred, 0.75))
+n_hr <- length(high_risk)
+hr_frac <- mean(rowSums(pred_baseline[, high_risk]) / baseline_total)
+cat(str_glue(
+  "Alto riesgo: {n_hr} de {ncol(pred_baseline)} hexágonos ",
+  "→ {round(hr_frac * 100)}% del área deforestada total\n\n"
+))
+#> Alto riesgo: 187 de 745 hexágonos → 92% del área deforestada total
+# ── 4. Escenarios counterfactual ─────────────────────────────────────
+delta_vec <- c(1, 2, 5, 10, 15, 20, 25) # deforestation reduction
+cf <- purrr::map_dfr(delta_vec, function(delta) {
+  mult <- exp(post$b_buildings * delta)
+  hr_preds <- pred_baseline[, high_risk]
+  
+  total_new <- baseline_total - 
+    rowSums(hr_preds) + 
+    rowSums(sweep(hr_preds, 1, mult, `*`))
+  
+  reduction <- baseline_total - total_new  # > 0 = menos deforestación
+  
+  tibble::tibble(
+    delta_per_hex = delta,
+    total_added   = delta * n_hr,
+    reduction_ha  = mean(reduction) / 10000,
+    red_low_ha    = quantile(reduction, 0.05) / 10000,
+    red_high_ha   = quantile(reduction, 0.95) / 10000,
+    pct_mean      = mean(reduction / baseline_total) * 100,
+    pct_low       = quantile(reduction / baseline_total, 0.05) * 100,
+    pct_high      = quantile(reduction / baseline_total, 0.95) * 100,
+    prob_reduction = mean(reduction > 0)  # Probabilidad de que haya reducción
+  )
+})
+# ── 5. Tabla de resultados ───────────────────────────────────────────
+cf |> 
+  dplyr::select(delta_per_hex, total_added, pct_mean, pct_low, pct_high, 
+                prob_reduction) |> 
+  dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), ~ round(., 2))) |> 
+  knitr::kable(
+    col.names = c(
+      "+ edificios\n/hexágono",
+      "Total\nedificios",
+      "Reducción\nmedia (%)",
+      "95% CI\nlow (%)",
+      "95% CI\nhigh (%)",
+      "P(reducción\n> 0)"
+    ),
+    caption = str_glue(
+      "Counterfactual: agregar edificios en {n_hr} hexágonos de alto riesgo ",
+      "(β = {round(beta_mean, 4)} [{round(beta_q[1], 4)}, {round(beta_q[3], 4)}]). "
+    )
+  )
+```
+
+Table: Counterfactual: agregar edificios en 187 hexágonos de alto riesgo (β = -0.0159 \[-0.0307, 2e-04\]).
+
+\+ edificios
+
+/hexágono\| Total edificios\| Reducción media (%)\| 95% CI low (%)\| 95% CI high (%)\| P(reducción \> 0)\| \|——————–:\|————–:\|——————:\|————-:\|————–:\|—————:\| \| 1\| 187\| 1.45\| -0.02\| 2.79\| 0.95\| \| 2\| 374\| 2.87\| -0.04\| 5.49\| 0.95\| \| 5\| 935\| 6.95\| -0.11\| 13.13\| 0.95\| \| 10\| 1870\| 13.19\| -0.21\| 24.39\| 0.95\| \| 15\| 2805\| 18.82\| -0.32\| 34.04\| 0.95\| \| 20\| 3740\| 23.88\| -0.42\| 42.32\| 0.95\| \| 25\| 4675\| 28.45\| -0.53\| 49.46\| 0.95\|
+
+Code
+
+``` downlit
+# ── 6. Gráfico ───────────────────────────────────────────────────────
+ggplot(cf, aes(x = total_added)) +
+  geom_hline(yintercept = 0, linetype = "dotted", color = "grey50") +
+  geom_ribbon(aes(ymin = pct_low, ymax = pct_high),
+              alpha = 0.2, fill = clrs[4]) +
+  geom_line(aes(y = pct_mean), color = clrs[4], linewidth = 1) +
+  geom_point(aes(y = pct_mean), color = clrs[4], size = 3) +
+  # geom_text(aes(y = pct_mean + 0.5,
+  #              label = scales::percent(prob_reduction, accuracy = 1)),
+  #          size = 3, color = "grey40") +
+  scale_x_continuous(labels = scales::comma) +
+  labs(
+    title = "Counterfactual: adding public buildings in high-risk hexagons",
+    subtitle = str_glue(
+      "{n_hr} high-risk hexagons contain {round(hr_frac * 100)}% ",
+      "of expected deforested area"
+    ),
+    x = "Total additional public buildings",
+    y = "% reduction in total expected deforested area",
+    caption = str_glue(
+      "Ribbon: 95% posterior CI. Labels: P(reduction > 0). ",
+      "β_buildings 95% CI = [{round(beta_q[1], 3)}, {round(beta_q[3], 3)}] "
+    )
+  ) +
+  theme_nice()
+```
+
+[![](index_files/figure-html/unnamed-chunk-11-1.png)](index_files/figure-html/unnamed-chunk-11-1.png)
+
+Code
+
+``` downlit
+# ── 7. Interpretación numérica ───────────────────────────────────────
+cat(str_glue(
+  "\n── Point-estimate breakeven (asumiendo β = {round(beta_mean, 4)}) ──\n"
+))
+#> ── Point-estimate breakeven (asumiendo β = -0.0159) ──
+for (tgt in c(5, 10, 20)) {
+  # δ = log(1 - tgt/100 / hr_frac) / β
+  delta_need <- log(1 - tgt / 100 / hr_frac) / beta_mean
+  total_need <- delta_need * n_hr
+  cat(str_glue(
+    "Meta {tgt}%: ~{ceiling(delta_need)} edificios/hexágono ",
+    "× {n_hr} hexágonos ≈ {round(total_need)} edificios\n", 
+    "  \n"
+  ))
+}
+#> Meta 5%: ~4 edificios/hexágono × 187 hexágonos ≈ 657 edificios
+#>   Meta 10%: ~8 edificios/hexágono × 187 hexágonos ≈ 1354 edificios
+#>   Meta 20%: ~16 edificios/hexágono × 187 hexágonos ≈ 2884 edificios
+#> 
+cat(str_glue(
+  "\n⚠️  +50 edificios/hexágono\n",
+  "   tiene P(reducción > 0) = {round(cf$prob_reduction[6] * 100)}%.\n"
+))
+#> ⚠️  +50 edificios/hexágono
+#>    tiene P(reducción > 0) = 95%.
+```
 
 ## Package Citation
 
@@ -822,7 +993,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
 pkgs
 ```
 
-We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), gamlss v. 5.5.5 ([R. A. Rigby and D. M. Stasinopoulos 2005](#ref-gamlss)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), viridisLite v. 0.4.3 ([Garnier et al. 2026](#ref-viridisLite)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
+We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), gamlss v. 5.5.5 ([R. A. Rigby and D. M. Stasinopoulos 2005](#ref-gamlss)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), knitr v. 1.51 ([Xie 2014](#ref-knitr2014), [2015](#ref-knitr2015), [2025](#ref-knitr2025)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyselect v. 1.2.1 ([Henry and Wickham 2024](#ref-tidyselect)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), viridisLite v. 0.4.3 ([Garnier et al. 2026](#ref-viridisLite)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
 
 ## Session info
 
@@ -1068,6 +1239,8 @@ Gabry, Jonah, Daniel Simpson, Aki Vehtari, Michael Betancourt, and Andrew Gelman
 
 Garnier, Simon, Ross, et al. 2026. *viridis(Lite) - Colorblind-Friendly Color Maps for r*. <https://doi.org/10.5281/zenodo.4678326>.
 
+Henry, Lionel, and Hadley Wickham. 2024. *tidyselect: Select from a Set of Strings*. <https://doi.org/10.32614/CRAN.package.tidyselect>.
+
 Jackman, Simon. 2024. *pscl: Classes and Methods for R Developed in the Political Science Computational Laboratory*. University of Sydney. <https://github.com/atahk/pscl/>.
 
 Kay, Matthew. 2024. *tidybayes: Tidy Data and Geoms for Bayesian Models*. <https://doi.org/10.5281/zenodo.1308151>.
@@ -1139,6 +1312,12 @@ Wickham, Hadley, Jim Hester, Winston Chang, and Jennifer Bryan. 2026. *devtools:
 Wickham, Hadley, Thomas Lin Pedersen, and Dana Seidel. 2025. *scales: Scale Functions for Visualization*. <https://doi.org/10.32614/CRAN.package.scales>.
 
 Wilke, Claus O., and Brenton M. Wiernik. 2026. *ggtext: Improved Text Rendering Support for “ggplot2”*. <https://doi.org/10.32614/CRAN.package.ggtext>.
+
+Xie, Yihui. 2014. “knitr: A Comprehensive Tool for Reproducible Research in R.” In *Implementing Reproducible Computational Research*, edited by Victoria Stodden, Friedrich Leisch, and Roger D. Peng. Chapman; Hall/CRC.
+
+Xie, Yihui. 2015. *Dynamic Documents with R and Knitr*. 2nd ed. Chapman; Hall/CRC. <https://yihui.org/knitr/>.
+
+Xie, Yihui. 2025. *knitr: A General-Purpose Package for Dynamic Report Generation in R*. <https://yihui.org/knitr/>.
 
 Xie, Yihui, J. J. Allaire, and Garrett Grolemund. 2018. *R Markdown: The Definitive Guide*. Chapman; Hall/CRC. <https://yihui.org/rmarkdown/>.
 
