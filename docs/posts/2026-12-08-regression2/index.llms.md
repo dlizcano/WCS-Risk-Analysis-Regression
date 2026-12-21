@@ -272,7 +272,7 @@ Code
 ``` downlit
 model_def_hurdle_BuildSlope <- brm(
   bf(deforested_area  ~ buildings + slope + flii_2016,
-     hu ~ elevation + market + urban),
+     hu ~ elevation +  urban),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
@@ -281,17 +281,16 @@ model_def_hurdle_BuildSlope <- brm(
 
 # print parameters
 tidy(model_def_hurdle_BuildSlope)
-#> # A tibble: 8 × 8
-#>   effect component group term             estimate std.error  conf.low conf.high
-#>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)    12.8       0.740     11.4        1.43e+1
-#> 2 fixed  cond      NA    hu_(Intercept) -2.33      0.460     -3.27      -1.44e+0
-#> 3 fixed  cond      NA    buildings      -0.0165    0.00733   -0.0296    -1.05e-3
-#> 4 fixed  cond      NA    slope          -0.113     0.0571    -0.223      1.27e-3
-#> 5 fixed  cond      NA    flii_2016      -0.107     0.110     -0.325      1.04e-1
-#> 6 fixed  cond      NA    hu_elevation    0.00697   0.00110    0.00488    9.18e-3
-#> 7 fixed  cond      NA    hu_market      -0.0000871 0.0000193 -0.000126  -4.98e-5
-#> 8 fixed  cond      NA    hu_urban        0.000368  0.000101   0.000171   5.71e-4
+#> # A tibble: 7 × 8
+#>   effect component group term            estimate std.error  conf.low conf.high
+#>   <chr>  <chr>     <lgl> <chr>              <dbl>     <dbl>     <dbl>     <dbl>
+#> 1 fixed  cond      NA    (Intercept)    12.8      0.732     11.4      14.2     
+#> 2 fixed  cond      NA    hu_(Intercept) -1.72     0.421     -2.56     -0.894   
+#> 3 fixed  cond      NA    buildings      -0.0165   0.00766   -0.0304   -0.000535
+#> 4 fixed  cond      NA    slope          -0.112    0.0569    -0.220     0.000204
+#> 5 fixed  cond      NA    flii_2016      -0.107    0.108     -0.318     0.106   
+#> 6 fixed  cond      NA    hu_elevation    0.00386  0.000778   0.00236   0.00542 
+#> 7 fixed  cond      NA    hu_urban        0.000374 0.0000995  0.000180  0.000567
 sjPlot::tab_model((model_def_hurdle_BuildSlope))
 ```
 
@@ -299,16 +298,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope))
 |:------------:|:---------------:|:---------------------:|
 |              | deforested_area |                       |
 |  Predictors  |    Estimates    |       CI (95%)        |
-|  Intercept   |    348754.67    | 86887.97 – 1598670.89 |
-| hu_Intercept |      0.10       |      0.04 – 0.24      |
+|  Intercept   |    358342.67    | 85366.80 – 1510057.90 |
+| hu_Intercept |      0.18       |      0.08 – 0.41      |
 |  buildings   |      0.98       |      0.97 – 1.00      |
 |    slope     |      0.89       |      0.80 – 1.00      |
-|  flii_2016   |      0.90       |      0.72 – 1.11      |
-| hu_elevation |      1.01       |      1.00 – 1.01      |
-|  hu_market   |      1.00       |      1.00 – 1.00      |
+|  flii_2016   |      0.90       |      0.73 – 1.11      |
+| hu_elevation |      1.00       |      1.00 – 1.01      |
 |   hu_urban   |      1.00       |      1.00 – 1.00      |
 | Observations |       745       |                       |
-|   R² Bayes   |      0.065      |                       |
+|   R² Bayes   |      0.055      |                       |
 
 Code
 
@@ -327,7 +325,7 @@ hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |>
 elev_step <- 100
 plogis(hurdle_intercept + elev_step * hurdle_lifeexp) - plogis(hurdle_intercept)
 #> b_hu_Intercept 
-#>     0.07490287
+#>     0.05672951
 
 
 # Extract posterior draws as an array/matrix
@@ -336,7 +334,7 @@ draws2 <- as.matrix(model_def_hurdle_BuildSlope)
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("buildings",  "slope", "flii_2016"),
+    regex_pars = c("buildings",  "slope"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -354,7 +352,7 @@ Code
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("elevation", "market", "urban"),
+    regex_pars = c("elevation", "urban"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -373,20 +371,20 @@ Slope and the number of public buildings matter most for the intensity of defore
 Code
 
 ``` downlit
-conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
+conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope"))
 ```
 
 [![](index_files/figure-html/unnamed-chunk-4-1.png)](index_files/figure-html/unnamed-chunk-4-1.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-2.png)](index_files/figure-html/unnamed-chunk-4-2.png)
 
-[![](index_files/figure-html/unnamed-chunk-4-3.png)](index_files/figure-html/unnamed-chunk-4-3.png)
-
 Code
 
 ``` downlit
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
+
+[![](index_files/figure-html/unnamed-chunk-4-3.png)](index_files/figure-html/unnamed-chunk-4-3.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-4.png)](index_files/figure-html/unnamed-chunk-4-4.png)
 
@@ -395,10 +393,6 @@ conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 [![](index_files/figure-html/unnamed-chunk-4-6.png)](index_files/figure-html/unnamed-chunk-4-6.png)
 
 [![](index_files/figure-html/unnamed-chunk-4-7.png)](index_files/figure-html/unnamed-chunk-4-7.png)
-
-[![](index_files/figure-html/unnamed-chunk-4-8.png)](index_files/figure-html/unnamed-chunk-4-8.png)
-
-[![](index_files/figure-html/unnamed-chunk-4-9.png)](index_files/figure-html/unnamed-chunk-4-9.png)
 
 > On the y-axis of the last three plots, `hu` is the probability of zero deforestation.
 
@@ -417,7 +411,7 @@ rownames(W) <- hexagons_sf$ID
 # 2. Specify distributional formula: spatial CAR on both count and hurdle parts
 formula_areal <- bf(
   deforested_area  ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2"),
-  hu ~ elevation + market + urban + car(W, gr = ID, type = "bym2")
+  hu ~ elevation +  urban + car(W, gr = ID, type = "bym2")
 )
 
 # 3. Fit hurdle-Gamma model with BYM2 spatial effects
@@ -449,32 +443,31 @@ summary(model_def_hurdle_BuildSlope_CAR)
 #>  Family: hurdle_gamma 
 #>   Links: mu = log; hu = logit 
 #> Formula: deforested_area ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2") 
-#>          hu ~ elevation + market + urban + car(W, gr = ID, type = "bym2")
+#>          hu ~ elevation + urban + car(W, gr = ID, type = "bym2")
 #>    Data: hexagons_sf (Number of observations: 745) 
 #>   Draws: 3 chains, each with iter = 4000; warmup = 2000; thin = 1;
 #>          total post-warmup draws = 6000
 #> 
 #> Correlation Structures:
 #>           Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> rhocar        0.79      0.19     0.28     0.99 1.00      936     1865
-#> rhocar_hu     0.98      0.02     0.92     1.00 1.00      830     1286
-#> sdcar         0.70      0.23     0.25     1.16 1.00      489      902
-#> sdcar_hu      7.45      1.83     4.55    11.55 1.00     1012     2468
+#> rhocar        0.79      0.20     0.26     0.99 1.00      779      948
+#> rhocar_hu     0.98      0.02     0.92     1.00 1.01      985     1540
+#> sdcar         0.71      0.24     0.20     1.18 1.00      365      340
+#> sdcar_hu      7.21      1.67     4.62    11.14 1.00     1134     2306
 #> 
 #> Regression Coefficients:
 #>              Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> Intercept       11.44      1.20     9.02    13.70 1.01      435     1108
-#> hu_Intercept   -16.12      7.17   -32.54    -4.35 1.05       56      282
-#> buildings       -0.02      0.01    -0.03     0.00 1.00     1042     2311
-#> slope           -0.16      0.07    -0.29    -0.03 1.00     1655     3158
-#> flii_2016        0.03      0.16    -0.26     0.35 1.00      492     1311
-#> hu_elevation     0.04      0.01     0.02     0.07 1.01      529     1347
-#> hu_market       -0.00      0.00    -0.00     0.00 1.07       39      167
-#> hu_urban         0.00      0.00    -0.00     0.00 1.00      850     2442
+#> Intercept       11.39      1.19     8.97    13.62 1.01      423     1124
+#> hu_Intercept   -15.60      5.37   -27.52    -6.41 1.01      340      874
+#> buildings       -0.02      0.01    -0.03     0.00 1.00      936     2234
+#> slope           -0.16      0.06    -0.29    -0.03 1.00     1492     3232
+#> flii_2016        0.04      0.16    -0.25     0.35 1.01      471     1714
+#> hu_elevation     0.04      0.01     0.02     0.06 1.01      446     1092
+#> hu_urban         0.00      0.00    -0.00     0.00 1.01      699     1838
 #> 
 #> Further Distributional Parameters:
 #>       Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> shape     0.77      0.10     0.60     0.99 1.00     1200     2523
+#> shape     0.77      0.10     0.60     0.99 1.00      866     1870
 #> 
 #> Draws were sampled using sample(hmc). For each parameter, Bulk_ESS
 #> and Tail_ESS are effective sample size measures, and Rhat is the potential
@@ -483,17 +476,16 @@ summary(model_def_hurdle_BuildSlope_CAR)
 
 # print parameters
 tidy(model_def_hurdle_BuildSlope_CAR)
-#> # A tibble: 8 × 8
-#>   effect component group term              estimate std.error conf.low conf.high
-#>   <chr>  <chr>     <lgl> <chr>                <dbl>     <dbl>    <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.4        1.20      9.02e+0 13.7     
-#> 2 fixed  cond      NA    hu_(Intercept) -16.1        7.17     -3.25e+1 -4.35    
-#> 3 fixed  cond      NA    buildings       -0.0161     0.00921  -3.34e-2  0.00288 
-#> 4 fixed  cond      NA    slope           -0.158      0.0658   -2.87e-1 -0.0318  
-#> 5 fixed  cond      NA    flii_2016        0.0343     0.156    -2.65e-1  0.349   
-#> 6 fixed  cond      NA    hu_elevation     0.0374     0.0123    1.80e-2  0.0659  
-#> 7 fixed  cond      NA    hu_market       -0.0000247  0.000323 -6.75e-4  0.000631
-#> 8 fixed  cond      NA    hu_urban         0.000547   0.000652 -6.79e-4  0.00190
+#> # A tibble: 7 × 8
+#>   effect component group term             estimate std.error  conf.low conf.high
+#>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
+#> 1 fixed  cond      NA    (Intercept)     11.4       1.19       8.97e+0  13.6    
+#> 2 fixed  cond      NA    hu_(Intercept) -15.6       5.37      -2.75e+1  -6.41   
+#> 3 fixed  cond      NA    buildings       -0.0155    0.00952   -3.34e-2   0.00430
+#> 4 fixed  cond      NA    slope           -0.159     0.0650    -2.89e-1  -0.0321 
+#> 5 fixed  cond      NA    flii_2016        0.0425    0.155     -2.51e-1   0.354  
+#> 6 fixed  cond      NA    hu_elevation     0.0354    0.0107     1.75e-2   0.0592 
+#> 7 fixed  cond      NA    hu_urban         0.000615  0.000641  -5.69e-4   0.00199
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -501,16 +493,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    94904.75     | 8308.15 – 895363.56 |
-| hu_Intercept |      0.00       |     0.00 – 0.01     |
+|  Intercept   |    92641.57     | 7895.49 – 823253.27 |
+| hu_Intercept |      0.00       |     0.00 – 0.00     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
 |    slope     |      0.85       |     0.75 – 0.97     |
-|  flii_2016   |      1.03       |     0.77 – 1.42     |
-| hu_elevation |      1.04       |     1.02 – 1.07     |
-|  hu_market   |      1.00       |     1.00 – 1.00     |
+|  flii_2016   |      1.04       |     0.78 – 1.43     |
+| hu_elevation |      1.03       |     1.02 – 1.06     |
 |   hu_urban   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.446      |                     |
+|   R² Bayes   |      0.447      |                     |
 
 Code
 
@@ -544,13 +535,13 @@ mcmc_intervals(model_def_hurdle_BuildSlope_CAR,
   prob_outer = 0.95, # Outer thin interval (95%)
   point_est = "median", 
   regex_pars = c("slope", "buildings", "flii_2016",
-                  "elevation", "market", "urban")) + 
+                  "elevation", "urban")) + 
 geom_vline(xintercept = 0, linetype = "dashed")
 ```
 
 [![](index_files/figure-html/unnamed-chunk-5-1.png)](index_files/figure-html/unnamed-chunk-5-1.png)
 
-Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining. The Forest Landscape Integrity Index (FLII 2016) and distance to markets are inconclusive and do not act as reliable drivers of deforestation in the spatial model.
+Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining.
 
 ### Is the hurdle justified? Compare with single-part alternatives
 
@@ -571,7 +562,7 @@ library(gamlss)
 m_hurdle <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
   sigma.formula = ~ 1,
-  nu.formula    = ~ elevation + market + urban,
+  nu.formula    = ~ elevation + urban,
   family = ZAGA,
   data = regre_table,
   control = gamlss.control(n.cyc = 100, trace = FALSE)
@@ -635,7 +626,7 @@ fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 print(fit_list)
 #>           model elpd_diff se_diff p_worse diag_diff diag_elpd
 #>     loo_spatial       0.0     0.0      NA                    
-#>  loo_nonspatial    -246.0    13.1    1.00
+#>  loo_nonspatial    -254.0    12.6    1.00
 ```
 
 The top row (elpd_diff = 0.0) is the higher-ranked model; the spatial model performs better.
@@ -818,6 +809,10 @@ m <- # Continuous or discrete variable using base R hcl.colors
 m
 ```
 
+#### What if…
+
+Deforestation by mining occurs mainly mear urban areas and at low elevation. The extent of the deforested area by mining can be predicted by slope and number of public buildings (with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur?
+
 ## Package Citation
 
 Code
@@ -843,7 +838,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-20
+    #>  date     2026-12-21
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -1166,11 +1161,11 @@ BibTeX citation:
   author = {Lizcano, Diego},
   title = {Bayesian {Hurdle} Regression},
   date = {2026-12-05},
-  url = {https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/},
+  url = {https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/},
   langid = {en}
 }
 ```
 
 For attribution, please cite this work as:
 
-Lizcano, Diego. 2026. “Bayesian Hurdle Regression.” December 5. <https://dlizcano.github.io/cameratrap/posts/2026-12-08-regression2/>.
+Lizcano, Diego. 2026. “Bayesian Hurdle Regression.” December 5. <https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/>.

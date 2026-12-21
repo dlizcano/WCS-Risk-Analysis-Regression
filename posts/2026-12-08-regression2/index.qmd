@@ -272,7 +272,7 @@ where $\text{logit}(\pi_i)$ models the probability of zero (no deforestation) an
 ```{r}
 model_def_hurdle_BuildSlope <- brm(
   bf(deforested_area  ~ buildings + slope + flii_2016,
-     hu ~ elevation + market + urban),
+     hu ~ elevation +  urban),
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
@@ -303,7 +303,7 @@ draws2 <- as.matrix(model_def_hurdle_BuildSlope)
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("buildings",  "slope", "flii_2016"),
+    regex_pars = c("buildings",  "slope"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -314,7 +314,7 @@ mcmc_intervals(
 # Plot sorted intervals for all random intercepts
 mcmc_intervals(
     draws2,
-    regex_pars = c("elevation", "market", "urban"),
+    regex_pars = c("elevation", "urban"),
     prob = 0.5,        # Inner thick interval (50%)
     prob_outer = 0.95, # Outer thin interval (95%)
     point_est = "median"
@@ -332,7 +332,7 @@ Slope and the number of public buildings matter most for the intensity of defore
 `conditional_effects()` plots the predicted values for one coefficient while holding the others constant, and back-transforms them to the original scale.
 
 ```{r}
-conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope", "flii_2016"))
+conditional_effects(model_def_hurdle_BuildSlope, c("buildings", "slope"))
 conditional_effects(model_def_hurdle_BuildSlope, dpar = "hu")
 ```
 
@@ -351,7 +351,7 @@ rownames(W) <- hexagons_sf$ID
 # 2. Specify distributional formula: spatial CAR on both count and hurdle parts
 formula_areal <- bf(
   deforested_area  ~ buildings + slope + flii_2016 + car(W, gr = ID, type = "bym2"),
-  hu ~ elevation + market + urban + car(W, gr = ID, type = "bym2")
+  hu ~ elevation +  urban + car(W, gr = ID, type = "bym2")
 )
 
 # 3. Fit hurdle-Gamma model with BYM2 spatial effects
@@ -414,14 +414,14 @@ mcmc_intervals(model_def_hurdle_BuildSlope_CAR,
   prob_outer = 0.95, # Outer thin interval (95%)
   point_est = "median", 
   regex_pars = c("slope", "buildings", "flii_2016",
-                  "elevation", "market", "urban")) + 
+                  "elevation", "urban")) + 
 geom_vline(xintercept = 0, linetype = "dashed")
 
 
 
 ```
 
-Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining. The Forest Landscape Integrity Index (FLII 2016) and distance to markets are inconclusive and do not act as reliable drivers of deforestation in the spatial model.
+Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining. 
 
 ### Is the hurdle justified? Compare with single-part alternatives
 
@@ -440,7 +440,7 @@ library(gamlss)
 m_hurdle <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
   sigma.formula = ~ 1,
-  nu.formula    = ~ elevation + market + urban,
+  nu.formula    = ~ elevation + urban,
   family = ZAGA,
   data = regre_table,
   control = gamlss.control(n.cyc = 100, trace = FALSE)
@@ -661,6 +661,13 @@ m <- # Continuous or discrete variable using base R hcl.colors
 m
 
 
+
+```
+#### What if...
+
+Deforestation by mining occurs mainly near urban areas and at low elevation.  The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area? 
+
+```{r}
 
 ```
 

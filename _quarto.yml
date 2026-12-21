@@ -12,7 +12,7 @@ website:
 #    anonymize-ip: true
   title: "Gold Mining and Deforestation: A Risk Analysis"
   llms-txt: true # add llms.txt to the site
-  site-url: "https://dlizcano.github.io/cameratrap"
+  site-url: "https://dlizcano.github.io/WCS-Risk-Analysis-Regression"
   favicon: favicon.png
   description: "GIS | Spatial models | Data visualization | R enthusiast"
   cookie-consent: false

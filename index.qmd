@@ -19,9 +19,9 @@ This project examines where alluvial gold mining has cleared forest in the Napo 
 
 The work is presented in three posts that follow the analysis from raw spatial data to a predictive map:
 
-1.  [Data preparation](../2026-12-07-dataprep/) — building the 100-ha analysis units and extracting every covariate (terrain, forest condition, population, roads, rivers, markets, buildings) with R.
-2.  [Finding the best predictors](../2026-12-07-regression1/) — screening correlated variables, comparing distributions, and selecting candidate predictors.
-3.  [Bayesian hurdle regression](../2026-12-08-regression2/) — modelling occurrence and amount separately, adding spatial random effects, checking that the hurdle is justified, and mapping predicted risk.
+1.  *Data preparation* — building the 100-ha analysis units and extracting every covariate (terrain, forest condition, population, roads, rivers, markets, buildings) with R.
+2.  *Finding the best predictors* — screening correlated variables, comparing distributions, and selecting candidate predictors.
+3.  *Bayesian hurdle regression* — modelling occurrence and amount separately, adding spatial random effects, checking that the hurdle is justified, and mapping predicted risk.
 
 ::: callout-note
 **What this analysis does — and does not — show.** It describes where mining-related deforestation is concentrated and which factors are associated with it. Because some covariate layers date from the mining period or later, these are present-day (nowcast) associations rather than proof of cause.
