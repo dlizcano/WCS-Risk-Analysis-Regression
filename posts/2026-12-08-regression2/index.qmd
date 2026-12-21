@@ -153,7 +153,7 @@ Deforestation data can have two possible outcomes: zero (no deforestation) or a 
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 2,000 iterations for the non-spatial fits, and 4 chains × 4,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above \~400.
+Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 4,000 iterations for the non-spatial fits, and 3 chains × 6,000 iterations (with `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above \~400.
 :::
 
 ### Intercept-only hurdle model
@@ -325,7 +325,7 @@ mcmc_intervals(
 
 ```
 
-Slope and the number of public buildings matter most for the intensity of deforestation, while elevation and distance to urban area and distance markets matter for the probability of zero deforestation.
+Slope and the number of public buildings matter most for the intensity of deforestation, while elevation and distance to urban area matter for the probability of zero deforestation.
 
 #### Display conditional effects
 
@@ -363,8 +363,8 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   # More iterations + higher adapt_delta to keep bulk-ESS above ~400 on the
   # spatial random effects (the previous run had a few parameters near 70-100).
   chains = 3,
-  iter = 4000,
-  warmup = 2000,
+  iter = 6000,
+  warmup = 3000,
   cores = 6,
   silent = 2,
   backend = "cmdstanr", # optional, often faster
@@ -668,6 +668,144 @@ m
 Deforestation by mining occurs mainly near urban areas and at low elevation.  The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area? 
 
 ```{r}
+
+# ═══════════════════════════════════════════════════════════════════════
+# Counterfactual: ¿Agregar edificios públicos en hexágonos de alto riesgo
+# reduce la deforestación? ¿Cuántos se necesitan?
+# ═══════════════════════════════════════════════════════════════════════
+#
+# ⚠️  ADVERTENCIA IMPORTANTE — Leer antes de interpretar:
+#
+# 1. En el modelo CAR espacial, β_buildings = -0.0155 con 
+#    95% CI = [-0.0334, +0.00430]. El intervalo CRUZA CERO: incluye
+#    valores positivos (edificios → MÁS deforestación). El efecto NO es
+#    estadísticamente distinguible de cero. Este análisis es EXPLORATORIO.
+#
+# 2. Convergencia: sdcar (Bulk_ESS = 365) y hu_Intercept (Bulk_ESS = 340)
+#    están por debajo del umbral recomendado de 400.
+#
+# 3. buildings solo afecta la parte positiva (área | deforestación > 0),
+#    NO modifica la probabilidad de que haya deforestación (parte hurdle).
+# ── 1. Extraer β_buildings de los draws posteriores ──────────────────
+post <- as_draws_df(model_def_hurdle_BuildSlope_CAR) |> 
+  dplyr::select(.draw, b_buildings)
+beta_mean <- mean(post$b_buildings)       # point estimate
+beta_q    <- quantile(post$b_buildings, c(0.05, 0.5, 0.95))
+# Efecto por edificio (escala original)
+cat(str_glue(
+  "β_buildings = {round(beta_mean, 4)} ",
+  "[{round(beta_q[1], 4)}, {round(beta_q[3], 4)}]",
+  "Por edificio adicional → área × {round(exp(beta_mean), 4)} ",
+  "({round((1 - exp(beta_mean)) * 100, 2)}% de cambio en parte positiva)\n" #,
+  #"Pero la incertidumbre incluye desde {round((1 - exp(beta_q[3])) * 100, 2)}% ",
+  #"de disminución hasta {round((exp(beta_q[1]) - 1) * 100, 2)}% ",
+  #"de AUMENTO\n\n"
+))
+# ── 2. Predicciones baseline del modelo CAR ──────────────────────────
+pred_baseline <- posterior_epred(model_def_hurdle_BuildSlope_CAR)
+baseline_total <- rowSums(pred_baseline)  # total m² esperados por draw
+bl_mean <- mean(baseline_total) / 10000   # hectáreas
+bl_low  <- quantile(baseline_total, 0.05) / 10000
+bl_high <- quantile(baseline_total, 0.95) / 10000
+cat(str_glue(
+  "Deforestación total esperada: {round(bl_mean)} ha ",
+  "[{round(bl_low)}–{round(bl_high)} ha]\n"
+))
+# ── 3. Hexágonos de alto riesgo (top 25%) ────────────────────────────
+hex_mean_pred <- colMeans(pred_baseline)
+high_risk <- which(hex_mean_pred >= quantile(hex_mean_pred, 0.75))
+n_hr <- length(high_risk)
+hr_frac <- mean(rowSums(pred_baseline[, high_risk]) / baseline_total)
+cat(str_glue(
+  "Alto riesgo: {n_hr} de {ncol(pred_baseline)} hexágonos ",
+  "→ {round(hr_frac * 100)}% del área deforestada total\n\n"
+))
+# ── 4. Escenarios counterfactual ─────────────────────────────────────
+delta_vec <- c(1, 2, 5, 10, 15, 20, 25) # deforestation reduction
+cf <- purrr::map_dfr(delta_vec, function(delta) {
+  mult <- exp(post$b_buildings * delta)
+  hr_preds <- pred_baseline[, high_risk]
+  
+  total_new <- baseline_total - 
+    rowSums(hr_preds) + 
+    rowSums(sweep(hr_preds, 1, mult, `*`))
+  
+  reduction <- baseline_total - total_new  # > 0 = menos deforestación
+  
+  tibble::tibble(
+    delta_per_hex = delta,
+    total_added   = delta * n_hr,
+    reduction_ha  = mean(reduction) / 10000,
+    red_low_ha    = quantile(reduction, 0.05) / 10000,
+    red_high_ha   = quantile(reduction, 0.95) / 10000,
+    pct_mean      = mean(reduction / baseline_total) * 100,
+    pct_low       = quantile(reduction / baseline_total, 0.05) * 100,
+    pct_high      = quantile(reduction / baseline_total, 0.95) * 100,
+    prob_reduction = mean(reduction > 0)  # Probabilidad de que haya reducción
+  )
+})
+# ── 5. Tabla de resultados ───────────────────────────────────────────
+cf |> 
+  dplyr::select(delta_per_hex, total_added, pct_mean, pct_low, pct_high, 
+                prob_reduction) |> 
+  dplyr::mutate(dplyr::across(tidyselect::where(is.numeric), ~ round(., 2))) |> 
+  knitr::kable(
+    col.names = c(
+      "+ edificios\n/hexágono",
+      "Total\nedificios",
+      "Reducción\nmedia (%)",
+      "95% CI\nlow (%)",
+      "95% CI\nhigh (%)",
+      "P(reducción\n> 0)"
+    ),
+    caption = str_glue(
+      "Counterfactual: agregar edificios en {n_hr} hexágonos de alto riesgo ",
+      "(β = {round(beta_mean, 4)} [{round(beta_q[1], 4)}, {round(beta_q[3], 4)}]). "
+    )
+  )
+# ── 6. Gráfico ───────────────────────────────────────────────────────
+ggplot(cf, aes(x = total_added)) +
+  geom_hline(yintercept = 0, linetype = "dotted", color = "grey50") +
+  geom_ribbon(aes(ymin = pct_low, ymax = pct_high),
+              alpha = 0.2, fill = clrs[4]) +
+  geom_line(aes(y = pct_mean), color = clrs[4], linewidth = 1) +
+  geom_point(aes(y = pct_mean), color = clrs[4], size = 3) +
+  # geom_text(aes(y = pct_mean + 0.5,
+  #              label = scales::percent(prob_reduction, accuracy = 1)),
+  #          size = 3, color = "grey40") +
+  scale_x_continuous(labels = scales::comma) +
+  labs(
+    title = "Counterfactual: adding public buildings in high-risk hexagons",
+    subtitle = str_glue(
+      "{n_hr} high-risk hexagons contain {round(hr_frac * 100)}% ",
+      "of expected deforested area"
+    ),
+    x = "Total additional public buildings",
+    y = "% reduction in total expected deforested area",
+    caption = str_glue(
+      "Ribbon: 95% posterior CI. Labels: P(reduction > 0). ",
+      "β_buildings 95% CI = [{round(beta_q[1], 3)}, {round(beta_q[3], 3)}] "
+    )
+  ) +
+  theme_nice()
+# ── 7. Interpretación numérica ───────────────────────────────────────
+cat(str_glue(
+  "\n── Point-estimate breakeven (asumiendo β = {round(beta_mean, 4)}) ──\n"
+))
+for (tgt in c(5, 10, 20)) {
+  # δ = log(1 - tgt/100 / hr_frac) / β
+  delta_need <- log(1 - tgt / 100 / hr_frac) / beta_mean
+  total_need <- delta_need * n_hr
+  cat(str_glue(
+    "Meta {tgt}%: ~{ceiling(delta_need)} edificios/hexágono ",
+    "× {n_hr} hexágonos ≈ {round(total_need)} edificios\n", 
+    "  \n"
+  ))
+}
+cat(str_glue(
+  "\n⚠️  +50 edificios/hexágono\n",
+  "   tiene P(reducción > 0) = {round(cf$prob_reduction[6] * 100)}%.\n"
+))
 
 ```
 
