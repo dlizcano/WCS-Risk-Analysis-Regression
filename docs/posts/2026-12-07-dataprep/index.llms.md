@@ -865,11 +865,11 @@ BibTeX citation:
   title = {Data Preparation: Extracting Covariates for the Regression
     Analysis},
   date = {2026-12-07},
-  url = {https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/},
+  url = {https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/},
   langid = {en}
 }
 ```
 
 For attribution, please cite this work as:
 
-Lizcano, Diego. 2026. “Data Preparation: Extracting Covariates for the Regression Analysis.” December 7. <https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/>.
+Lizcano, Diego. 2026. “Data Preparation: Extracting Covariates for the Regression Analysis.” December 7. <https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/>.

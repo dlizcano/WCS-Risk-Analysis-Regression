@@ -223,7 +223,7 @@ mcmc_intervals(
 
 ```
 
-The number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and road coefficients are negative, but their intervals include zero, so their effects are inconclusive.
+Slope has a 95% credible interval that excludes zero, so it is the best-supported driver of deforested area. The number of public buildings is close to have an effect on deforested area but its interval narrowly includes zero ([-0.029, 0.001]), so it is not totally conclusive in the intercept-only specification. The FLII (2016) and road coefficients are inconclusive — their intervals include zero.
 
 We can make a histogram of predicted draws from the model
 
@@ -258,7 +258,7 @@ The model algebra:
 
 $$\begin{aligned}
 \text{deforested\_area}_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\[6pt]
-\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
+\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{urban}_i \\[6pt]
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
 \end{aligned}$$
 
@@ -426,6 +426,8 @@ geom_vline(xintercept = 0, linetype = "dashed")
 
 Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining. 
 
+Note on flii 2016: The sign of flii_2016 flips from the non-spatial to the the spatial model, changing from negative to positive. In both cases, the confidence interval crosses zero indicating this is not a good predictor. So this is not an inference issue—but it is worth noting: the sign is not stable. 
+
 ### Is the hurdle justified? Compare with single-part alternatives
 
 The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y \> 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
@@ -462,6 +464,8 @@ m_tweedie <- gamlss(
   nu.start = 1.5, nu.fix = TRUE
 )
 
+knitr::kable(AIC(m_hurdle, m_tweedie))
+
 # Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
 # component is warranted and the hurdle structure is justified; if the
 # single-part Tweedie ties or wins, the simpler model should be preferred.
@@ -497,7 +501,11 @@ loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
 # Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
 fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 
-print(fit_list)
+knitr::kable(fit_list) # for LLm
+
+DT::datatable(fit_list) # for html
+
+
 
 ```
 
@@ -684,8 +692,8 @@ Yes, but very little.
 #
 # ⚠️  Warnings 
 #
-# 1. The spatial model, β_buildings = -0.0159 with 
-#    95% CI = [sd(0.00936)   -3.32e-2  - 0.00332]. cross zero.
+# 1. The spatial model, β_buildings = mean(post$b_buildings) with 
+#    95% CI = [sd(0.00936)   -3.32e-2  - 0.00373]. cross zero.
 #
 #
 # 2. buildings only affect the positive part (deforested area > 0),

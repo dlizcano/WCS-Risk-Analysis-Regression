@@ -170,13 +170,13 @@ https://badge.dimensions.ai/
 <script src="../../site_libs/crosstalk-1.2.2/js/crosstalk.min.js"></script><link rel="stylesheet" href="styles.css">
 <meta property="og:title" content="Data preparation: extracting covariates for the regression analysis – Gold Mining and Deforestation: A Risk Analysis">
 <meta property="og:description" content="Workflow from mapping data to extracting the relevant information for each hexagon">
-<meta property="og:image" content="https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/img/preview.png">
+<meta property="og:image" content="https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/img/preview.png">
 <meta property="og:site_name" content="Gold Mining and Deforestation: A Risk Analysis">
 <meta property="og:image:height" content="930">
 <meta property="og:image:width" content="1746">
 <meta name="twitter:title" content="Data preparation: extracting covariates for the regression analysis – Gold Mining and Deforestation: A Risk Analysis">
 <meta name="twitter:description" content="Workflow from mapping data to extracting the relevant information for each hexagon">
-<meta name="twitter:image" content="https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/img/preview.png">
+<meta name="twitter:image" content="https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/img/preview.png">
 <meta name="twitter:card" content="summary_large_image">
 </head>
 <body class="nav-fixed quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
@@ -743,7 +743,7 @@ https://badge.dimensions.ai/
 <span><span class="va">bbox</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_bbox.html">st_bbox</a></span><span class="op">(</span><span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html">st_transform</a></span><span class="op">(</span><span class="va">hexagons</span>, <span class="fl">4326</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Update the underlying leaflet map view</span></span>
-<span><span class="va">m</span><span class="op">@</span><span class="va">map</span> <span class="op">&lt;-</span> <span class="va">m</span><span class="op">@</span><span class="va">map</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span> </span>
+<span><span class="va">m</span><span class="op">@</span><span class="va">map</span> <span class="op">&lt;-</span> <span class="va">m</span><span class="op">@</span><span class="va">map</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span> </span>
 <span>  <span class="fu"><a href="https://rstudio.github.io/leaflet/reference/map-methods.html">fitBounds</a></span><span class="op">(</span></span>
 <span>    lng1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">bbox</span><span class="op">[</span><span class="st">"xmin"</span><span class="op">]</span><span class="op">)</span>,</span>
 <span>    lat1 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="va">bbox</span><span class="op">[</span><span class="st">"ymin"</span><span class="op">]</span><span class="op">)</span>,</span>
@@ -941,7 +941,7 @@ Important
 <span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># 3. Extract building footprints (MUST include 'geometry' in SELECT)</span></span>
-<span><span class="va">public_building_polygons</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/osmextract/man/oe_get.html">oe_get</a></span><span class="op">(</span></span>
+<span><span class="va">public_building_polygons</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://docs.ropensci.org/osmextract/reference/oe_get.html">oe_get</a></span><span class="op">(</span></span>
 <span>  place <span class="op">=</span> <span class="st">"Ecuador"</span>,</span>
 <span>  layer <span class="op">=</span> <span class="st">"multipolygons"</span>,</span>
 <span>  boundary <span class="op">=</span> <span class="va">bb_poly</span>,</span>
@@ -951,7 +951,7 @@ Important
 <span><span class="st">     WHERE building IN (%s) OR amenity IN (%s)"</span>,</span>
 <span>    <span class="va">bldg_tags</span>, <span class="va">amen_tags</span></span>
 <span>  <span class="op">)</span></span>
-<span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate.html">mutate</a></span><span class="op">(</span>geom_source <span class="op">=</span> <span class="st">"polygon"</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
+<span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html">mutate</a></span><span class="op">(</span>geom_source <span class="op">=</span> <span class="st">"polygon"</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>     <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_transform.html">st_transform</a></span><span class="op">(</span><span class="fu"><a href="https://rspatial.github.io/terra/reference/crs.html">crs</a></span><span class="op">(</span><span class="va">Deforest</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt; 0...10...20...30...40...50...60...70...80...90...100 - done.</span></span>
 <span><span class="co">#&gt; Reading query `SELECT osm_id, name, building, amenity, geometry FROM multipolygons </span></span>
@@ -972,8 +972,8 @@ Important
 <div class="cell">
 <details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span></span>
 <span><span class="co"># 1. Convert sf Points to terra SpatVector</span></span>
-<span><span class="va">market_pts_vect</span> <span class="op">&lt;-</span> <span class="va">gas_market</span>  <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/filter.html">filter</a></span><span class="op">(</span><span class="va">amenity</span><span class="op">==</span><span class="st">"marketplace"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html">vect</a></span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="va">gas_pts_vect</span> <span class="op">&lt;-</span> <span class="va">gas_market</span>  <span class="op">|&gt;</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/filter.html">filter</a></span><span class="op">(</span><span class="va">amenity</span><span class="op">==</span><span class="st">"fuel"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html">vect</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">market_pts_vect</span> <span class="op">&lt;-</span> <span class="va">gas_market</span>  <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html">filter</a></span><span class="op">(</span><span class="va">amenity</span><span class="op">==</span><span class="st">"marketplace"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html">vect</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">gas_pts_vect</span> <span class="op">&lt;-</span> <span class="va">gas_market</span>  <span class="op">|&gt;</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/filter.html">filter</a></span><span class="op">(</span><span class="va">amenity</span><span class="op">==</span><span class="st">"fuel"</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html">vect</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Line</span></span>
 <span><span class="va">road_pts_vect</span> <span class="op">&lt;-</span> <span class="va">road</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/vect.html">vect</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -1089,10 +1089,10 @@ Important
 <span><span class="va">grid_poly</span> <span class="op">&lt;-</span> <span class="va">hexagons</span></span>
 <span><span class="va">target_poly</span> <span class="op">&lt;-</span> <span class="va">Deforest</span></span>
 <span></span>
-<span><span class="va">grid_poly</span> <span class="op">&lt;-</span> <span class="va">hexagons</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/valid.html">st_make_valid</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate.html">mutate</a></span><span class="op">(</span></span>
-<span>    ID <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/row_number.html">row_number</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span><span class="va">grid_poly</span> <span class="op">&lt;-</span> <span class="va">hexagons</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/valid.html">st_make_valid</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html">mutate</a></span><span class="op">(</span></span>
+<span>    ID <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/row_number.html">row_number</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>    total_area <span class="op">=</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_measures.html">st_area</a></span><span class="op">(</span><span class="va">.</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
@@ -1100,27 +1100,27 @@ Important
 <span><span class="co">#### save hexagons</span></span>
 <span><span class="co"># st_write(grid_poly, "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/data/hexagons.gpkg")</span></span>
 <span><span class="co">########################</span></span>
-<span><span class="va">deforest_union</span> <span class="op">&lt;-</span> <span class="va">Deforest</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/valid.html">st_make_valid</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
+<span><span class="va">deforest_union</span> <span class="op">&lt;-</span> <span class="va">Deforest</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/valid.html">st_make_valid</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
 <span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_combine.html">st_union</a></span><span class="op">(</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">summary_overlap</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_binary_ops.html">st_intersection</a></span><span class="op">(</span><span class="va">grid_poly</span>, <span class="va">deforest_union</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate.html">mutate</a></span><span class="op">(</span>intersect_area <span class="op">=</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_measures.html">st_area</a></span><span class="op">(</span><span class="va">.</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html">st_drop_geometry</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/group_by.html">group_by</a></span><span class="op">(</span><span class="va">ID</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/summarise.html">summarise</a></span><span class="op">(</span></span>
+<span><span class="va">summary_overlap</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_binary_ops.html">st_intersection</a></span><span class="op">(</span><span class="va">grid_poly</span>, <span class="va">deforest_union</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html">mutate</a></span><span class="op">(</span>intersect_area <span class="op">=</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/geos_measures.html">st_area</a></span><span class="op">(</span><span class="va">.</span><span class="op">)</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html">st_drop_geometry</a></span><span class="op">(</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/group_by.html">group_by</a></span><span class="op">(</span><span class="va">ID</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/summarise.html">summarise</a></span><span class="op">(</span></span>
 <span>    deforested_area <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">intersect_area</span><span class="op">)</span>,</span>
-<span>    percent_overlap <span class="op">=</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">intersect_area</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/nth.html">first</a></span><span class="op">(</span><span class="va">total_area</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span><span class="op">)</span>, </span>
+<span>    percent_overlap <span class="op">=</span> <span class="fu"><a href="https://rspatial.github.io/terra/reference/math-generics.html">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/numeric.html">as.numeric</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sum.html">sum</a></span><span class="op">(</span><span class="va">intersect_area</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/nth.html">first</a></span><span class="op">(</span><span class="va">total_area</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="fl">100</span><span class="op">)</span>, </span>
 <span>                            digits <span class="op">=</span> <span class="fl">1</span><span class="op">)</span>,</span>
 <span>    .groups <span class="op">=</span> <span class="st">"drop"</span></span>
 <span>  <span class="op">)</span></span>
 <span></span>
 <span><span class="va">zero_area</span> <span class="op">&lt;-</span> <span class="fl">0</span> <span class="op">*</span> <span class="va">grid_poly</span><span class="op">$</span><span class="va">total_area</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span></span>
 <span></span>
-<span><span class="va">hexagons_final</span> <span class="op">&lt;-</span> <span class="va">grid_poly</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">summary_overlap</span>, by <span class="op">=</span> <span class="st">"ID"</span><span class="op">)</span> <span class="op"><a href="https://magrittr.tidyverse.org/reference/pipe.html">%&gt;%</a></span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate.html">mutate</a></span><span class="op">(</span></span>
-<span>    deforested_area <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/coalesce.html">coalesce</a></span><span class="op">(</span><span class="va">deforested_area</span>, <span class="va">zero_area</span><span class="op">)</span>,</span>
+<span><span class="va">hexagons_final</span> <span class="op">&lt;-</span> <span class="va">grid_poly</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">summary_overlap</span>, by <span class="op">=</span> <span class="st">"ID"</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/pkg/magrittr/man/pipe.html">%&gt;%</a></span></span>
+<span>  <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate.html">mutate</a></span><span class="op">(</span></span>
+<span>    deforested_area <span class="op">=</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/coalesce.html">coalesce</a></span><span class="op">(</span><span class="va">deforested_area</span>, <span class="va">zero_area</span><span class="op">)</span>,</span>
 <span>    percent_overlap <span class="op">=</span> <span class="fu"><a href="https://tidyr.tidyverse.org/reference/replace_na.html">replace_na</a></span><span class="op">(</span><span class="va">percent_overlap</span>, <span class="fl">0</span><span class="op">)</span>,</span>
 <span>    deforestation_present <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html">as.integer</a></span><span class="op">(</span><span class="va">percent_overlap</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
@@ -1140,7 +1140,7 @@ Important
 <span><span class="va">deforestation_final</span> <span class="op">&lt;-</span> <span class="va">hexagons_final</span> <span class="op">|&gt;</span> </span>
 <span>                       <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html">st_drop_geometry</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
 <span>                       <span class="fu"><a href="https://rspatial.github.io/terra/reference/as.data.frame.html">as.data.frame</a></span><span class="op">(</span><span class="op">)</span> <span class="op">|&gt;</span> </span>
-<span>                       <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/select.html">select</a></span><span class="op">(</span><span class="st">"ID"</span>, <span class="st">"total_area"</span>, <span class="st">"deforested_area"</span>, </span>
+<span>                       <span class="fu">dplyr</span><span class="fu">::</span><span class="fu"><a href="https://dplyr.tidyverse.org/reference/select.html">select</a></span><span class="op">(</span><span class="st">"ID"</span>, <span class="st">"total_area"</span>, <span class="st">"deforested_area"</span>, </span>
 <span>                                     <span class="st">"percent_overlap"</span>, <span class="st">"deforestation_present"</span>, <span class="st">"buildings"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="fu"><a href="https://r-spatial.github.io/mapview/reference/mapView.html">mapview</a></span><span class="op">(</span><span class="va">hexagons_final</span>, zcol<span class="op">=</span> <span class="st">"deforested_area"</span>, layer.name <span class="op">=</span> <span class="st">"Deforested area by mining"</span><span class="op">)</span> <span class="op">+</span> <span class="co">#, at = c(0, 1)) #burst = TRUE)</span></span>
@@ -1156,9 +1156,9 @@ Important
 </section></section><section id="add-all-covariates-to-a-single-table" class="level2"><h2 class="anchored" data-anchor-id="add-all-covariates-to-a-single-table">Add all covariates to a single table 🔢</h2>
 <div class="cell">
 <details class="code-fold"><summary>Code</summary><div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb12"><pre class="downlit sourceCode r code-with-copy"><code class="sourceCode R"><span></span>
-<span><span class="va">regre_table1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">deforestation_final</span>, <span class="va">rast_distances_extracted</span>, by<span class="op">=</span><span class="st">"ID"</span><span class="op">)</span> </span>
+<span><span class="va">regre_table1</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">deforestation_final</span>, <span class="va">rast_distances_extracted</span>, by<span class="op">=</span><span class="st">"ID"</span><span class="op">)</span> </span>
 <span></span>
-<span><span class="va">regre_table</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/pkg/dplyr/man/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">regre_table1</span>, <span class="va">raster_df</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html">st_drop_geometry</a></span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">regre_table</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://dplyr.tidyverse.org/reference/mutate-joins.html">left_join</a></span><span class="op">(</span><span class="va">regre_table1</span>, <span class="va">raster_df</span><span class="op">)</span> <span class="op">|&gt;</span> <span class="fu"><a href="https://r-spatial.github.io/sf/reference/st_geometry.html">st_drop_geometry</a></span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="co"># hexagon_covs_full &lt;- left_join(hexagons_final, raster_df, by="ID") </span></span>
 <span></span>
 <span><span class="fu"><a href="https://rdrr.io/pkg/DT/man/datatable.html">datatable</a></span><span class="op">(</span><span class="va">regre_table</span><span class="op">)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1398,12 +1398,12 @@ Zhu, Hao. 2026. <em><span class="nocase">kableExtra</span>: Construct Complex Ta
   title = {Data Preparation: Extracting Covariates for the Regression
     Analysis},
   date = {2026-12-07},
-  url = {https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/},
+  url = {https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/},
   langid = {en}
 }
 </code></pre><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div><div class="quarto-appendix-secondary-label">For attribution, please cite this work as:</div><div id="ref-lizcano2026" class="csl-entry quarto-appendix-citeas" role="listitem">
 Lizcano, Diego. 2026. <span>“Data Preparation: Extracting Covariates for
-the Regression Analysis.”</span> December 7. <a href="https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/">https://dlizcano.github.io/cameratrap/posts/2026-12-07-dataprep/</a>.
+the Regression Analysis.”</span> December 7. <a href="https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/">https://dlizcano.github.io/WCS-Risk-Analysis-Regression/posts/2026-12-07-dataprep/</a>.
 </div></div></section></div></main><!-- /main --><script id="quarto-html-after-body" type="application/javascript">
   window.document.addEventListener("DOMContentLoaded", function (event) {
     // Ensure there is a toggle, if there isn't float one in the top right
@@ -1525,7 +1525,7 @@ the Regression Analysis.”</span> December 7. <a href="https://dlizcano.github.
     }
       var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
       var mailtoRegex = new RegExp(/^mailto:/);
-        var filterRegex = new RegExp("https:\/\/dlizcano\.github\.io\/cameratrap");
+        var filterRegex = new RegExp("https:\/\/dlizcano\.github\.io\/WCS-Risk-Analysis-Regression");
       var isInternal = (href) => {
           return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
       }

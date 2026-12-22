@@ -221,7 +221,7 @@ mcmc_intervals(
 
 [![](index_files/figure-html/unnamed-chunk-1-1.png)](index_files/figure-html/unnamed-chunk-1-1.png)
 
-The number of public buildings and slope have 95% credible intervals that exclude zero, so they are the best-supported drivers of deforested area. The FLII (2016) and road coefficients are negative, but their intervals include zero, so their effects are inconclusive.
+Slope has a 95% credible interval that excludes zero, so it is the best-supported driver of deforested area. The number of public buildings is close to have an effect on deforested area but its interval narrowly includes zero (\[-0.029, 0.001\]), so it is not totally conclusive in the intercept-only specification. The FLII (2016) and road coefficients are inconclusive — their intervals include zero.
 
 We can make a histogram of predicted draws from the model
 
@@ -257,7 +257,7 @@ The model algebra:
 
 $$\begin{aligned}
 \text{deforested\_area}_i &\sim \text{Hurdle-Gamma}(\mu_i, \alpha, \pi_i) \\[6pt]
-\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{market}_i \\[6pt]
+\text{logit}(\pi_i) &= \gamma_0 + \gamma_1 \text{elevation}_i + \gamma_2 \text{urban}_i \\[6pt]
 \log(\mu_i) &= \beta_0 + \beta_1 \text{buildings}_i + \beta_2 \text{slope}_i + \beta_3 \text{flii\_2016}_i
 \end{aligned}$$
 
@@ -451,24 +451,24 @@ summary(model_def_hurdle_BuildSlope_CAR)
 #> 
 #> Correlation Structures:
 #>           Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> rhocar        0.80      0.19     0.26     1.00 1.00     1917     2468
-#> rhocar_hu     0.98      0.02     0.92     1.00 1.00     2107     2454
-#> sdcar         0.70      0.24     0.25     1.20 1.00     1165     1897
-#> sdcar_hu      7.18      1.76     4.42    11.38 1.00     2180     2530
+#> rhocar        0.79      0.19     0.28     0.99 1.00     1659     2116
+#> rhocar_hu     0.98      0.02     0.92     1.00 1.00     1826     2083
+#> sdcar         0.70      0.23     0.26     1.18 1.00      989     1455
+#> sdcar_hu      7.10      1.78     4.35    11.19 1.00     1455     2299
 #> 
 #> Regression Coefficients:
 #>              Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> Intercept       11.39      1.21     8.92    13.66 1.00     1111     1989
-#> hu_Intercept   -15.43      5.56   -27.97    -6.26 1.00     1080     2124
-#> buildings       -0.02      0.01    -0.03     0.00 1.00     1936     2161
-#> slope           -0.16      0.07    -0.29    -0.03 1.00     2293     2497
-#> flii_2016        0.04      0.16    -0.26     0.36 1.00     1307     2341
-#> hu_elevation     0.04      0.01     0.02     0.06 1.00     1336     1902
-#> hu_urban         0.00      0.00    -0.00     0.00 1.00     2005     2592
+#> Intercept       11.39      1.22     8.84    13.58 1.00      894     1811
+#> hu_Intercept   -15.30      5.70   -28.26    -6.10 1.00      577      979
+#> buildings       -0.02      0.01    -0.03     0.00 1.00     1722     2650
+#> slope           -0.16      0.07    -0.29    -0.03 1.00     1644     2500
+#> flii_2016        0.04      0.16    -0.25     0.36 1.00      999     1800
+#> hu_elevation     0.03      0.01     0.02     0.06 1.00      748     1165
+#> hu_urban         0.00      0.00    -0.00     0.00 1.00     1296     2237
 #> 
 #> Further Distributional Parameters:
 #>       Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> shape     0.77      0.10     0.61     0.99 1.00     1806     2248
+#> shape     0.77      0.10     0.60     0.99 1.00     1644     2106
 #> 
 #> Draws were sampled using sample(hmc). For each parameter, Bulk_ESS
 #> and Tail_ESS are effective sample size measures, and Rhat is the potential
@@ -480,13 +480,13 @@ tidy(model_def_hurdle_BuildSlope_CAR)
 #> # A tibble: 7 × 8
 #>   effect component group term             estimate std.error  conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.4       1.21       8.92e+0  13.7    
-#> 2 fixed  cond      NA    hu_(Intercept) -15.4       5.56      -2.80e+1  -6.26   
-#> 3 fixed  cond      NA    buildings       -0.0154    0.00926   -3.32e-2   0.00373
-#> 4 fixed  cond      NA    slope           -0.156     0.0668    -2.90e-1  -0.0272 
-#> 5 fixed  cond      NA    flii_2016        0.0400    0.158     -2.59e-1   0.358  
-#> 6 fixed  cond      NA    hu_elevation     0.0352    0.0113     1.72e-2   0.0606 
-#> 7 fixed  cond      NA    hu_urban         0.000567  0.000627  -6.47e-4   0.00187
+#> 1 fixed  cond      NA    (Intercept)     11.4       1.22       8.84e+0  13.6    
+#> 2 fixed  cond      NA    hu_(Intercept) -15.3       5.70      -2.83e+1  -6.10   
+#> 3 fixed  cond      NA    buildings       -0.0156    0.00942   -3.26e-2   0.00384
+#> 4 fixed  cond      NA    slope           -0.159     0.0673    -2.89e-1  -0.0257 
+#> 5 fixed  cond      NA    flii_2016        0.0416    0.160     -2.53e-1   0.362  
+#> 6 fixed  cond      NA    hu_elevation     0.0349    0.0115     1.68e-2   0.0613 
+#> 7 fixed  cond      NA    hu_urban         0.000582  0.000605  -5.32e-4   0.00187
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -494,15 +494,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    93374.96     | 7469.20 – 859863.41 |
+|  Intercept   |    95319.77     | 6903.84 – 790054.26 |
 | hu_Intercept |      0.00       |     0.00 – 0.00     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
-|    slope     |      0.86       |     0.75 – 0.97     |
-|  flii_2016   |      1.04       |     0.77 – 1.43     |
+|    slope     |      0.85       |     0.75 – 0.97     |
+|  flii_2016   |      1.03       |     0.78 – 1.44     |
 | hu_elevation |      1.03       |     1.02 – 1.06     |
 |   hu_urban   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.441      |                     |
+|   R² Bayes   |      0.444      |                     |
 
 Code
 
@@ -546,6 +546,8 @@ geom_vline(xintercept = 0, linetype = "dashed")
 
 Slope is a strong, clearly supported driver of how much area is deforested, and elevation is a strong, clearly supported driver of whether a hexagon is deforested by mining at all. Building density shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of how much area is deforested. Distance to urban areas shows a weak effect whose interval is close to no effect, so we treat it as weak evidence of whether a hexagon is deforested by mining.
 
+Note on flii 2016: The sign of flii_2016 flips from the non-spatial to the the spatial model, changing from negative to positive. In both cases, the confidence interval crosses zero indicating this is not a good predictor. So this is not an inference issue—but it is worth noting: the sign is not stable.
+
 ### Is the hurdle justified? Compare with single-part alternatives
 
 The hurdle is defensible on process grounds (zero-dominated response plus two distinct processes), but to check that it is also *statistically preferred* we test a single-part alternative. A plain Gamma GLM is **not** admissible here: the response contains structural zeros and the Gamma distribution requires y \> 0. The appropriate single-part competitor is a **Tweedie** (compound Poisson-Gamma), which handles exact zeros in a single distribution.
@@ -583,6 +585,18 @@ m_tweedie <- gamlss(
   control = gamlss.control(n.cyc = 100, trace = FALSE),
   nu.start = 1.5, nu.fix = TRUE
 )
+
+knitr::kable(AIC(m_hurdle, m_tweedie))
+```
+
+|           |  df |       AIC |
+|:----------|----:|----------:|
+| m_hurdle  |   8 |  4924.264 |
+| m_tweedie |   5 | 11027.009 |
+
+Code
+
+``` downlit
 
 # Lower AIC is better. If the two-part (ZAGA) model wins, a separate zero
 # component is warranted and the hurdle structure is justified; if the
@@ -626,10 +640,19 @@ loo_nonspatial <- add_criterion(model_def_hurdle_BuildSlope, c("loo", "waic"))
 # Inspect diagnostics: if any k > 0.7 remain, switch to reloo() or K-fold.
 fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 
-print(fit_list)
-#>           model elpd_diff se_diff p_worse diag_diff diag_elpd
-#>     loo_spatial       0.0     0.0      NA                    
-#>  loo_nonspatial    -252.7    12.6    1.00
+knitr::kable(fit_list) # for LLm
+```
+
+| model | elpd_diff | se_diff | p_worse | diag_diff | diag_elpd | elpd_waic | se_elpd_waic | p_waic | se_p_waic | waic | se_waic |
+|:---|---:|---:|---:|:---|:---|---:|---:|---:|---:|---:|---:|
+| loo_spatial | 0.0000 | 0.00000 | NA |  |  | -2209.026 | 144.7629 | 96.903472 | 6.3653815 | 4418.052 | 289.5259 |
+| loo_nonspatial | -252.5284 | 12.61223 | 1 |  |  | -2461.554 | 154.4096 | 6.718456 | 0.7408409 | 4923.109 | 308.8192 |
+
+Code
+
+``` downlit
+
+DT::datatable(fit_list) # for html
 ```
 
 The top row (elpd_diff = 0.0) is the higher-ranked model; the spatial model performs better.
@@ -831,8 +854,8 @@ Code
 #
 # ⚠️  Warnings 
 #
-# 1. The spatial model, β_buildings = -0.0159 with 
-#    95% CI = [sd(0.00936)   -3.32e-2  - 0.00332]. cross zero.
+# 1. The spatial model, β_buildings = mean(post$b_buildings) with 
+#    95% CI = [sd(0.00936)   -3.32e-2  - 0.00373]. cross zero.
 #
 #
 # 2. buildings only affect the positive part (deforested area > 0),
@@ -850,10 +873,10 @@ cat(str_glue(
   " Per additional building  → area × {round(exp(beta_mean), 4)} ",
   "({round((1 - exp(beta_mean)) * 100, 2)}% of change on positive part (deforestation reduction))\n" #,
 ))
-#> β_buildings = -0.0154 [-0.0302, -2e-04] Per additional building  → area × 0.9847 (1.53% of change on positive part (deforestation reduction))
+#> β_buildings = -0.0156 [-0.03, 9e-04] Per additional building  → area × 0.9845 (1.55% of change on positive part (deforestation reduction))
 ```
 
-The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ -0.0154 (95% CI: \[-0.0302 - -2^{-4}\]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of 0.9847, corresponding to a 1.53% reduction in deforestation on the total area.
+The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ -0.0156 (95% CI: \[-0.03 - 9^{-4}\]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of 0.9845, corresponding to a 1.55% reduction in deforestation on the total area.
 
 Code
 
@@ -872,7 +895,7 @@ cat(str_glue(
   "Expected deforestation: {round(bl_mean)} ha ",
   "[{round(bl_low)}–{round(bl_high)} ha]\n"
 ))
-#> Expected deforestation: 1645 ha [1354–1993 ha]
+#> Expected deforestation: 1645 ha [1364–1996 ha]
 
 
 # ── 3. High Risk Hexagons (top 25%) ────────────────────────────
@@ -993,13 +1016,13 @@ delta_need <- log(1 - targets / 100 / hr_frac) / beta_mean
 total_need <- delta_need * n_hr
 ```
 
-Point-Estimate Breakeven (assuming $\beta = -0.0154$)
+Point-Estimate Breakeven (assuming $\beta = -0.0156$)
 
-- **Goal 5%:** ~4 buildings/hexagon $\times$ 187 hexagons $\approx$ 679 total buildings.\
-- **Goal 10%:** ~8 buildings/hexagon $\times$ 187 hexagons $\approx$ 1398 total buildings.\
-- **Goal 20%:** ~16 buildings/hexagon $\times$ 187 hexagons $\approx$ 2979 total buildings.
+- **Goal 5%:** ~4 buildings/hexagon $\times$ 187 hexagons $\approx$ 671 total buildings.\
+- **Goal 10%:** ~8 buildings/hexagon $\times$ 187 hexagons $\approx$ 1383 total buildings.\
+- **Goal 20%:** ~16 buildings/hexagon $\times$ 187 hexagons $\approx$ 2945 total buildings.
 
-**+50 buildings/hexagon** has $P(\text{reduction} > 0) = 95\%$.
+**+50 buildings/hexagon** has $P(\text{reduction} > 0) = 94\%$.
 
 ## Package Citation
 
@@ -1010,7 +1033,7 @@ pkgs <- cite_packages(output = "paragraph", out.dir = ".") #knitr::kable(pkgs)
 pkgs
 ```
 
-We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), gamlss v. 5.5.5 ([R. A. Rigby and D. M. Stasinopoulos 2005](#ref-gamlss)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), htmltools v. 0.5.9 ([Cheng et al. 2025](#ref-htmltools)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), viridisLite v. 0.4.3 ([Garnier et al. 2026](#ref-viridisLite)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
+We used R v. 4.6.1 ([R Core Team 2026](#ref-base)) and the following R packages: bayesplot v. 1.17.0 ([Gabry et al. 2019](#ref-bayesplot2019b); [Säilynoja et al. 2022](#ref-bayesplot2022c), [2026](#ref-bayesplot2026d); [Gabry and Mahr 2026](#ref-bayesplot2026a); [Tesso and Vehtari 2026](#ref-bayesplot2026e)), brms v. 2.24.0 ([Bürkner 2017](#ref-brms2017), [2018](#ref-brms2018), [2021](#ref-brms2021)), broom.mixed v. 0.2.9.7 ([Bolker and Robinson 2026](#ref-broommixed)), corrplot v. 0.95 ([Wei and Simko 2024](#ref-corrplot)), corrr v. 0.4.5 ([Kuhn et al. 2025](#ref-corrr)), devtools v. 2.5.2 ([Wickham et al. 2026](#ref-devtools)), DT v. 0.34.0 ([Xie et al. 2025](#ref-DT)), emmeans v. 2.0.5 ([Lenth and Piaskowski 2026](#ref-emmeans)), gamlss v. 5.5.5 ([R. A. Rigby and D. M. Stasinopoulos 2005](#ref-gamlss)), ggh4x v. 0.3.1 ([van den Brand 2025](#ref-ggh4x)), ggtext v. 0.2.0 ([Wilke and Wiernik 2026](#ref-ggtext)), htmltools v. 0.5.9 ([Cheng et al. 2025](#ref-htmltools)), kableExtra v. 1.4.1 ([Zhu 2026](#ref-kableExtra)), knitr v. 1.51 ([Xie 2014](#ref-knitr2014), [2015](#ref-knitr2015), [2025](#ref-knitr2025)), loo v. 2.10.1 ([Vehtari et al. 2017](#ref-loo2017b), [2024a](#ref-loo2024e), [2026](#ref-loo2026a); [Yao et al. 2018](#ref-loo2018d); [Magnusson et al. 2019a](#ref-loo2019g), [2019b](#ref-loo2019h); [Paananen et al. 2021](#ref-loo2021f); [Sivula et al. 2025](#ref-loo2025c)), mapview v. 2.11.4 ([Appelhans et al. 2025](#ref-mapview)), MASS v. 7.3.66 ([Ripley and Venables 2002](#ref-MASS)), metafor v. 5.2.1 ([Viechtbauer 2010](#ref-metafor)), MetBrewer v. 0.2.0 ([Mills 2022](#ref-MetBrewer)), MuMIn v. 1.48.19 ([Bartoń 2026](#ref-MuMIn)), patchwork v. 1.3.2 ([Pedersen 2025](#ref-patchwork)), posterior v. 1.8.1 ([Vehtari et al. 2021](#ref-posterior2021b), [2024b](#ref-posterior2024e); [Lambert and Vehtari 2022](#ref-posterior2022d); [Margossian et al. 2024](#ref-posterior2024c); [Bürkner et al. 2026](#ref-posterior2026a)), pscl v. 1.5.9 ([Zeileis et al. 2008](#ref-pscl2008); [Jackman 2024](#ref-pscl2024)), quarto v. 1.5.1 ([Allaire and Dervieux 2025](#ref-quarto)), rmarkdown v. 2.31 ([Xie et al. 2018](#ref-rmarkdown2018), [2020](#ref-rmarkdown2020); [Allaire et al. 2026](#ref-rmarkdown2026)), scales v. 1.4.0 ([Wickham et al. 2025](#ref-scales)), sf v. 1.1.1 ([Pebesma 2018](#ref-sf2018); [Pebesma and R. Bivand 2023](#ref-sf2023)), sjPlot v. 2.9.0 ([Lüdecke 2025](#ref-sjPlot)), spdep v. 1.4.3 ([Bivand et al. 2013](#ref-spdep2013); [Bivand and Wong 2018](#ref-spdep2018); [Roger Bivand 2022](#ref-spdep2022); [Pebesma and R. S. Bivand 2023](#ref-spdep2023)), styler v. 1.11.0 ([Müller et al. 2025](#ref-styler)), tidybayes v. 3.0.7 ([Kay 2024](#ref-tidybayes)), tidyverse v. 2.0.0 ([Wickham et al. 2019](#ref-tidyverse)), viridisLite v. 0.4.3 ([Garnier et al. 2026](#ref-viridisLite)), visreg v. 3.0.0 ([Breheny and Burchett 2017](#ref-visreg)).
 
 ## Session info
 
@@ -1329,6 +1352,12 @@ Wickham, Hadley, Jim Hester, Winston Chang, and Jennifer Bryan. 2026. *devtools:
 Wickham, Hadley, Thomas Lin Pedersen, and Dana Seidel. 2025. *scales: Scale Functions for Visualization*. <https://doi.org/10.32614/CRAN.package.scales>.
 
 Wilke, Claus O., and Brenton M. Wiernik. 2026. *ggtext: Improved Text Rendering Support for “ggplot2”*. <https://doi.org/10.32614/CRAN.package.ggtext>.
+
+Xie, Yihui. 2014. “knitr: A Comprehensive Tool for Reproducible Research in R.” In *Implementing Reproducible Computational Research*, edited by Victoria Stodden, Friedrich Leisch, and Roger D. Peng. Chapman; Hall/CRC.
+
+Xie, Yihui. 2015. *Dynamic Documents with R and Knitr*. 2nd ed. Chapman; Hall/CRC. <https://yihui.org/knitr/>.
+
+Xie, Yihui. 2025. *knitr: A General-Purpose Package for Dynamic Report Generation in R*. <https://yihui.org/knitr/>.
 
 Xie, Yihui, J. J. Allaire, and Garrett Grolemund. 2018. *R Markdown: The Definitive Guide*. Chapman; Hall/CRC. <https://yihui.org/rmarkdown/>.
 
