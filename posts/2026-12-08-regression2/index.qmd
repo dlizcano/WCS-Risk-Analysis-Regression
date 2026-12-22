@@ -223,7 +223,7 @@ mcmc_intervals(
 
 ```
 
-Slope has a 95% credible interval that excludes zero, so it is the best-supported driver of deforested area. The number of public buildings is close to have an effect on deforested area but its interval narrowly includes zero ([-0.029, 0.001]), so it is not totally conclusive in the intercept-only specification. The FLII (2016) and road coefficients are inconclusive — their intervals include zero.
+Slope has a 95% credible interval that excludes zero, so it is the best-supported driver of deforested area. The number of public buildings is close to having an effect an effect on deforested area but its interval narrowly includes zero ([-0.029, 0.001]), so it is not totally conclusive in the intercept-only specification. The FLII (2016) and road coefficients are inconclusive — their intervals include zero.
 
 We can make a histogram of predicted draws from the model
 
@@ -287,7 +287,7 @@ hurdle_intercept <- tidy(model_def_hurdle_BuildSlope) |>
   filter(term == "hu_(Intercept)") |> 
   pull(estimate)
 
-hurdle_lifeexp <- tidy(model_def_hurdle_BuildSlope) |> 
+hurdle_elevation <- tidy(model_def_hurdle_BuildSlope) |> 
   filter(term == "hu_elevation") |> 
   pull(estimate)
 
@@ -441,7 +441,7 @@ library(gamlss)
 
 # Two-part: zero-adjusted Gamma (point mass at zero + Gamma).
 # nu is the probability of a zero, modelled with the same access covariates
-# used in the hurdle part of the brms model (elevation + market).
+# used in the hurdle part of the brms model (elevation + urban).
 m_hurdle <- gamlss(
   deforested_area ~ buildings + slope + flii_2016,
   sigma.formula = ~ 1,
@@ -603,12 +603,12 @@ ggplot(polygons_pred) +
 prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
 
 # B. Expected positive area given Y > 0 (mu)
-cond_count <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "mu")[, "Estimate"]
+cond_area <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "mu")[, "Estimate"]
 
 polygons_pred <- polygons_pred %>%
   mutate(
     prob_nonzero = 1 - prob_zero,
-    cond_count   = cond_count
+    cond_area   = cond_count
   )
 
 # Map 1: Probability of Occurrence (1 - hu)
