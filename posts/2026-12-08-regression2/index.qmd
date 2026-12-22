@@ -668,17 +668,17 @@ m
 ```
 #### What if...
 
-Deforestation by mining occurs mainly near urban areas and at low elevation.  The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area? 
+Deforestation by mining occurs mainly near urban areas and at low elevation.  The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area?  
 
 
-
+Yes, but very little. 
 
 ```{r}
 #|output: asis
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# Counterfactual: ¿Adding public buildings in high-risk hexagons
+#  ¿Adding public buildings in high-risk hexagons
 # Does it reduce deforestation? How many buildings are needed??
 # ═══════════════════════════════════════════════════════════════════════
 #
@@ -703,6 +703,17 @@ cat(str_glue(
   " Per additional building  → area × {round(exp(beta_mean), 4)} ",
   "({round((1 - exp(beta_mean)) * 100, 2)}% of change on positive part (deforestation reduction))\n" #,
 ))
+
+```
+
+
+The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ `r round(beta_mean, 4)` (95% CI: [`r round(beta_q[1], 4)` - `r round(beta_q[3], 4)`]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of `r round(exp(beta_mean), 4)`, corresponding to a `r round((1 - exp(beta_mean)) * 100, 2)`% reduction in deforestation on the total area.
+
+
+
+```{r}
+#|output: asis
+
 
 
 # ── 2. Predictions of baseline model CAR ──────────────────────────
@@ -817,10 +828,10 @@ ggplot(cf, aes(x = total_added)) +
 
 ```
 
-The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ `r round(beta_mean, 4)` (95% CrI: [`r round(beta_q[1], 4)`, `r round(beta_q[3], 4)`]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of `r round(exp(beta_mean), 4)`, corresponding to a `r round((1 - exp(beta_mean)) * 100, 2)`% reduction in deforestation on the positive part.
 
+##### Setting targets
 
-##### Interpretation:
+If we want to reduce deforestation by 5%, 10% or 20% how many public buildings do we need?
 
 ```{r}
 #| label: breakeven-calc
@@ -837,13 +848,14 @@ total_need <- delta_need * n_hr
 Point-Estimate Breakeven (assuming $\beta = `r round(beta_mean, 4)`$)  
 
 
-* **Goal 5%:** ~`r ceiling(delta_need[1])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[1])` buildings
-* **Goal 10%:** ~`r ceiling(delta_need[2])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[2])` buildings
-* **Goal 20%:** ~`r ceiling(delta_need[3])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[3])` buildings
+* **Goal 5%:** ~`r ceiling(delta_need[1])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[1])` total buildings.  
+* **Goal 10%:** ~`r ceiling(delta_need[2])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[2])` total buildings.  
+* **Goal 20%:** ~`r ceiling(delta_need[3])` buildings/hexagon $\times$ `r n_hr` hexagons $\approx$ `r round(total_need[3])` total buildings.  
 
-::: {.callout-warning}
+
+
 **+50 buildings/hexagon** has $P(\text{reduction} > 0) = `r round(cf$prob_reduction[6] * 100)`\%$.
-:::
+
 
 
 ## Package Citation

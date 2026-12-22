@@ -451,24 +451,24 @@ summary(model_def_hurdle_BuildSlope_CAR)
 #> 
 #> Correlation Structures:
 #>           Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> rhocar        0.79      0.20     0.23     0.99 1.00     1404     1242
-#> rhocar_hu     0.98      0.02     0.92     1.00 1.00     1885     2374
-#> sdcar         0.68      0.24     0.19     1.16 1.00      713      906
-#> sdcar_hu      7.18      1.72     4.43    11.13 1.00     1545     2334
+#> rhocar        0.80      0.19     0.26     1.00 1.00     1917     2468
+#> rhocar_hu     0.98      0.02     0.92     1.00 1.00     2107     2454
+#> sdcar         0.70      0.24     0.25     1.20 1.00     1165     1897
+#> sdcar_hu      7.18      1.76     4.42    11.38 1.00     2180     2530
 #> 
 #> Regression Coefficients:
 #>              Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> Intercept       11.47      1.22     8.97    13.69 1.00      792     1548
-#> hu_Intercept   -15.56      5.52   -28.03    -6.44 1.00      668     1235
-#> buildings       -0.02      0.01    -0.03     0.00 1.00     1598     2513
-#> slope           -0.16      0.07    -0.29    -0.03 1.00     1838     2487
-#> flii_2016        0.03      0.16    -0.26     0.36 1.00      968     2029
-#> hu_elevation     0.04      0.01     0.02     0.06 1.00      795     1642
-#> hu_urban         0.00      0.00    -0.00     0.00 1.00     1486     2244
+#> Intercept       11.39      1.21     8.92    13.66 1.00     1111     1989
+#> hu_Intercept   -15.43      5.56   -27.97    -6.26 1.00     1080     2124
+#> buildings       -0.02      0.01    -0.03     0.00 1.00     1936     2161
+#> slope           -0.16      0.07    -0.29    -0.03 1.00     2293     2497
+#> flii_2016        0.04      0.16    -0.26     0.36 1.00     1307     2341
+#> hu_elevation     0.04      0.01     0.02     0.06 1.00     1336     1902
+#> hu_urban         0.00      0.00    -0.00     0.00 1.00     2005     2592
 #> 
 #> Further Distributional Parameters:
 #>       Estimate Est.Error l-95% CI u-95% CI Rhat Bulk_ESS Tail_ESS
-#> shape     0.77      0.10     0.60     0.98 1.00     1350     2550
+#> shape     0.77      0.10     0.61     0.99 1.00     1806     2248
 #> 
 #> Draws were sampled using sample(hmc). For each parameter, Bulk_ESS
 #> and Tail_ESS are effective sample size measures, and Rhat is the potential
@@ -480,13 +480,13 @@ tidy(model_def_hurdle_BuildSlope_CAR)
 #> # A tibble: 7 × 8
 #>   effect component group term             estimate std.error  conf.low conf.high
 #>   <chr>  <chr>     <lgl> <chr>               <dbl>     <dbl>     <dbl>     <dbl>
-#> 1 fixed  cond      NA    (Intercept)     11.5       1.22       8.97e+0  13.7    
-#> 2 fixed  cond      NA    hu_(Intercept) -15.6       5.52      -2.80e+1  -6.44   
-#> 3 fixed  cond      NA    buildings       -0.0158    0.00915   -3.24e-2   0.00287
-#> 4 fixed  cond      NA    slope           -0.158     0.0667    -2.92e-1  -0.0290 
-#> 5 fixed  cond      NA    flii_2016        0.0337    0.159     -2.62e-1   0.360  
-#> 6 fixed  cond      NA    hu_elevation     0.0353    0.0110     1.73e-2   0.0600 
-#> 7 fixed  cond      NA    hu_urban         0.000594  0.000632  -5.72e-4   0.00193
+#> 1 fixed  cond      NA    (Intercept)     11.4       1.21       8.92e+0  13.7    
+#> 2 fixed  cond      NA    hu_(Intercept) -15.4       5.56      -2.80e+1  -6.26   
+#> 3 fixed  cond      NA    buildings       -0.0154    0.00926   -3.32e-2   0.00373
+#> 4 fixed  cond      NA    slope           -0.156     0.0668    -2.90e-1  -0.0272 
+#> 5 fixed  cond      NA    flii_2016        0.0400    0.158     -2.59e-1   0.358  
+#> 6 fixed  cond      NA    hu_elevation     0.0352    0.0113     1.72e-2   0.0606 
+#> 7 fixed  cond      NA    hu_urban         0.000567  0.000627  -6.47e-4   0.00187
 sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 ```
 
@@ -494,15 +494,15 @@ sjPlot::tab_model((model_def_hurdle_BuildSlope_CAR))
 |:------------:|:---------------:|:-------------------:|
 |              | deforested_area |                     |
 |  Predictors  |    Estimates    |      CI (95%)       |
-|  Intercept   |    102066.53    | 7899.91 – 881058.78 |
+|  Intercept   |    93374.96     | 7469.20 – 859863.41 |
 | hu_Intercept |      0.00       |     0.00 – 0.00     |
 |  buildings   |      0.98       |     0.97 – 1.00     |
-|    slope     |      0.85       |     0.75 – 0.97     |
-|  flii_2016   |      1.03       |     0.77 – 1.43     |
+|    slope     |      0.86       |     0.75 – 0.97     |
+|  flii_2016   |      1.04       |     0.77 – 1.43     |
 | hu_elevation |      1.03       |     1.02 – 1.06     |
 |   hu_urban   |      1.00       |     1.00 – 1.00     |
 | Observations |       745       |                     |
-|   R² Bayes   |      0.440      |                     |
+|   R² Bayes   |      0.441      |                     |
 
 Code
 
@@ -629,7 +629,7 @@ fit_list <- loo_compare(loo_spatial, loo_nonspatial, criterion = "waic")
 print(fit_list)
 #>           model elpd_diff se_diff p_worse diag_diff diag_elpd
 #>     loo_spatial       0.0     0.0      NA                    
-#>  loo_nonspatial    -252.3    12.7    1.00
+#>  loo_nonspatial    -252.7    12.6    1.00
 ```
 
 The top row (elpd_diff = 0.0) is the higher-ranked model; the spatial model performs better.
@@ -816,6 +816,8 @@ m
 
 Deforestation by mining occurs mainly near urban areas and at low elevation. The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area?
 
+Yes, but very little.
+
 Code
 
 ``` downlit
@@ -823,7 +825,7 @@ Code
 
 
 # ═══════════════════════════════════════════════════════════════════════
-# Counterfactual: ¿Adding public buildings in high-risk hexagons
+#  ¿Adding public buildings in high-risk hexagons
 # Does it reduce deforestation? How many buildings are needed??
 # ═══════════════════════════════════════════════════════════════════════
 #
@@ -848,7 +850,16 @@ cat(str_glue(
   " Per additional building  → area × {round(exp(beta_mean), 4)} ",
   "({round((1 - exp(beta_mean)) * 100, 2)}% of change on positive part (deforestation reduction))\n" #,
 ))
-#> β_buildings = -0.0158 [-0.0303, -2e-04] Per additional building  → area × 0.9843 (1.57% of change on positive part (deforestation reduction))
+#> β_buildings = -0.0154 [-0.0302, -2e-04] Per additional building  → area × 0.9847 (1.53% of change on positive part (deforestation reduction))
+```
+
+The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ -0.0154 (95% CI: \[-0.0302 - -2^{-4}\]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of 0.9847, corresponding to a 1.53% reduction in deforestation on the total area.
+
+Code
+
+``` downlit
+#|output: asis
+
 
 
 # ── 2. Predictions of baseline model CAR ──────────────────────────
@@ -861,7 +872,7 @@ cat(str_glue(
   "Expected deforestation: {round(bl_mean)} ha ",
   "[{round(bl_low)}–{round(bl_high)} ha]\n"
 ))
-#> Expected deforestation: 1649 ha [1372–1993 ha]
+#> Expected deforestation: 1645 ha [1354–1993 ha]
 
 
 # ── 3. High Risk Hexagons (top 25%) ────────────────────────────
@@ -968,11 +979,11 @@ ggplot(cf, aes(x = total_added)) +
   theme_nice()
 ```
 
-[![](index_files/figure-html/unnamed-chunk-11-2.png)](index_files/figure-html/unnamed-chunk-11-2.png)
+[![](index_files/figure-html/unnamed-chunk-12-2.png)](index_files/figure-html/unnamed-chunk-12-2.png)
 
-The estimated effect of buildings on the positive part of deforestation is $\beta_{\text{buildings}} =$ -0.0158 (95% CrI: \[-0.0303, -2^{-4}\]). For each additional building on the deforested hexagons, the expected deforested area changes by a factor of 0.9843, corresponding to a 1.57% reduction in deforestation on the positive part.
+##### Setting targets
 
-##### Interpretation:
+If we want to reduce deforestation by 5%, 10% or 20% how many public buildings do we need?
 
 Code
 
@@ -982,15 +993,13 @@ delta_need <- log(1 - targets / 100 / hr_frac) / beta_mean
 total_need <- delta_need * n_hr
 ```
 
-Point-Estimate Breakeven (assuming $\beta = -0.0158$)
+Point-Estimate Breakeven (assuming $\beta = -0.0154$)
 
-- **Goal 5%:** ~4 buildings/hexagon $\times$ 187 hexagons $\approx$ 660 buildings
-- **Goal 10%:** ~8 buildings/hexagon $\times$ 187 hexagons $\approx$ 1359 buildings
-- **Goal 20%:** ~16 buildings/hexagon $\times$ 187 hexagons $\approx$ 2896 buildings
+- **Goal 5%:** ~4 buildings/hexagon $\times$ 187 hexagons $\approx$ 679 total buildings.\
+- **Goal 10%:** ~8 buildings/hexagon $\times$ 187 hexagons $\approx$ 1398 total buildings.\
+- **Goal 20%:** ~16 buildings/hexagon $\times$ 187 hexagons $\approx$ 2979 total buildings.
 
-> **WARNING:**
->
-> **+50 buildings/hexagon** has $P(\text{reduction} > 0) = 95\%$.
+**+50 buildings/hexagon** has $P(\text{reduction} > 0) = 95\%$.
 
 ## Package Citation
 
@@ -1017,7 +1026,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-21
+    #>  date     2026-12-22
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
