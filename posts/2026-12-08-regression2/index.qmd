@@ -38,10 +38,9 @@ First we load some R packages
 library(grateful) # Facilitate Citation of R Packages
 # library(readxl) # not used in this post
 library(readr) # Read CSV Files
-library(sf)
-library(spdep)
-library(mapview)
-
+library(sf) # read and manipulate spatial features
+library(spdep) # spatial tool
+library(mapview) # easy interactive maps
 library(DT) # datatable
 library(kableExtra) # Construct Complex Table with 'kable' and Pipe Syntax
 
@@ -55,7 +54,7 @@ library(tidybayes) # Manipulate Stan objects in a tidy way
 # library(broom) # not used in this post
 library(broom.mixed) # Convert brms model objects to data frames
 library(scales) # For formatting numbers with commas, percents, and dollars
-library(bayesplot)
+library(bayesplot) #plot Bayesian models
 library(patchwork) # For combining plots
 # library(ggh4x) # not used in this post
 # library(ggtext) # not used in this post
@@ -154,7 +153,7 @@ Deforestation data can have two possible outcomes: zero (no deforestation) or a 
 ![](img/Gemini_Generated_Image_Hurdle_Regression.jpg)
 
 ::: {.callout-tip appearance="important"}
-Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 4,000 iterations for the non-spatial fits, and 3 chains × 10,000 iterations (5,000 warmup, thin = 5, yielding 3,000 post-warmup draws; `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above \~400.
+Here we develop a Bayesian hurdle-Gamma regression model using the R package `brms`: 3 chains × 4,000 iterations for the non-spatial fits, and 3 chains × 10,000 iterations (5,000 warmup, thin = 5, yielding 3,000 post-warmup draws; `adapt_delta = 0.95`) for the spatial CAR model so that the bulk effective sample size stays above 400, and to make sure the model converge. 
 :::
 
 ### Intercept-only hurdle model

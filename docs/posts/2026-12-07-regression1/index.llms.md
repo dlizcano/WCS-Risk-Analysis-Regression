@@ -320,7 +320,7 @@ Information-theoretic approaches provide methods for model selection and multi-m
 
 We now compare candidate models using information-theoretic selection with AICc, the Akaike Information Criterion corrected for small samples.
 
-We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 14 + 91 = 105 models, not the full 2^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
+We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 2^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
 
 We rank the models by AICc and average the best-supported ones to judge how consistently each covariate is selected.
 
@@ -1650,7 +1650,7 @@ modelplot(z5, coef_omit = "Intercept") +
 
 [![](index_files/figure-html/unnamed-chunk-18-2.png)](index_files/figure-html/unnamed-chunk-18-2.png)
 
-Elevation and distance to markets were the best predictors of the occurrence (presence/absence) part.
+Elevation distance to urban areas and distance to markets were the best predictors of the occurrence (presence/absence) part.
 
 ## Package Citation
 
@@ -1728,7 +1728,7 @@ Session info
     #>  collate  Spanish_Colombia.utf8
     #>  ctype    Spanish_Colombia.utf8
     #>  tz       America/Bogota
-    #>  date     2026-12-22
+    #>  date     2026-12-23
     #>  pandoc   3.8.3 @ C:/Program Files/RStudio/resources/app/bin/quarto/bin/tools/ (via rmarkdown)
     #>  quarto   1.11.9 @ C:\\Users\\usuario\\AppData\\Local\\Programs\\Quarto\\bin\\quarto.exe
     #> 
@@ -1760,7 +1760,7 @@ Session info
     #>    datawizard     * 1.5.0      2026-11-04 [1] CRAN (R 4.6.2)
     #>    devtools         2.5.2      2026-04-30 [1] CRAN (R 4.6.2)
     #>    DHARMa         * 0.5.1      2026-11-07 [1] CRAN (R 4.6.2)
-    #>    digest           0.6.39     2025-11-19 [2] CRAN (R 4.6.1)
+    #>    digest           0.6.39     2025-11-19 [1] CRAN (R 4.6.2)
     #>    distributional   0.8.1      2026-06-27 [1] CRAN (R 4.6.1)
     #>    doParallel       1.0.17     2022-02-07 [1] CRAN (R 4.6.1)
     #>    dplyr          * 1.2.1      2026-04-03 [1] CRAN (R 4.6.1)
@@ -1799,7 +1799,7 @@ Session info
     #>    insight        * 1.7.0      2026-10-30 [1] CRAN (R 4.6.2)
     #>    iterators        1.0.14     2022-02-05 [1] CRAN (R 4.6.1)
     #>    jquerylib        0.1.4      2021-04-26 [2] CRAN (R 4.6.1)
-    #>    jsonlite         2.0.0      2025-03-27 [2] CRAN (R 4.6.1)
+    #>    jsonlite         2.0.0      2025-03-27 [1] CRAN (R 4.6.2)
     #>    kableExtra     * 1.4.1      2026-07-08 [1] CRAN (R 4.6.1)
     #>    knitr            1.51       2025-12-20 [2] CRAN (R 4.6.1)
     #>    labeling         0.4.3      2023-08-29 [1] CRAN (R 4.6.0)

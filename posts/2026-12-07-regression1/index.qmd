@@ -307,7 +307,7 @@ Information-theoretic approaches provide methods for model selection and multi-m
 
 We now compare candidate models using information-theoretic selection with AICc, the Akaike Information Criterion corrected for small samples.
 
-We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 14 + 91 = 105 models, not the full 2\^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
+We keep to main effects and, to keep the comparison interpretable, restrict the search to models with one or two predictors (`m.lim = c(1, 2)`). With 14 candidate covariates that gives 2\^14 = 16,384-model main-effects set, which could be fitted later if a broader search is needed.
 
 We rank the models by AICc and average the best-supported ones to judge how consistently each covariate is selected.
 
@@ -564,7 +564,7 @@ modelplot(z5, coef_omit = "Intercept") +
   geom_vline(xintercept = 0, linetype = "dashed", color = "red")
 ```
 
-Elevation and distance to markets were the best predictors of the occurrence (presence/absence) part.
+Elevation distance to urban areas and distance to markets were the best predictors of the occurrence (presence/absence) part.
 
 ## Package Citation
 
