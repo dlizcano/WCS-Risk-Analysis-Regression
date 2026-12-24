@@ -124,12 +124,12 @@ regre_table <- read.csv("C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-07
 
 regre_table <- regre_table |> 
   dplyr::rename(
-    # deforestation_percent = percent_overlap,
-    # population_2026 = ecu_pop_2026_CN_100m_R2025A_v1
+    deforestation_percent = percent_overlap,
+    population_2026 = ecu_pop_2026_CN_100m_R2025A_v1
   )
 
 #### replace NAs
-# regre_table$population_2026[is.na(regre_table$population_2026)] <- 0
+regre_table$population_2026[is.na(regre_table$population_2026)] <- 0
 
 
 DT::datatable(regre_table)
@@ -178,6 +178,7 @@ model_gdp_hurdle <- brm(
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(), #
   chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
+  file="C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/out/model_gdp_hurdle",
   silent = 2
 )
 
@@ -280,6 +281,7 @@ model_def_hurdle_BuildSlope <- brm(
   data = regre_table,
   family = hurdle_gamma(link = "log", link_hu = "logit"), #hurdle_lognormal(),
   chains = CHAINS, iter = ITER*2, warmup = WARMUP*2, seed = BAYES_SEED,
+  file = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/out/model_def_hurdle_BuildSlope",
   silent = 2
 )
 
@@ -373,6 +375,7 @@ model_def_hurdle_BuildSlope_CAR <- brm(
   cores = 6,
   silent = 2,
   backend = "cmdstanr", # optional, often faster
+  file = "C:/github/WCS-Risk-Analysis-Regression/posts/2026-12-08-regression2/out/model_def_hurdle_BuildSlope_CAR",
   control = list(adapt_delta = 0.95, max_treedepth = 12)
 )
 
@@ -602,6 +605,7 @@ ggplot(polygons_pred) +
   theme_minimal()
 ```
 
+
 ```{r}
 # A. Probability of a zero (hu) -> convert to Probability of Occurrence: 1 - hu
 prob_zero <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "hu")[, "Estimate"]
@@ -612,11 +616,8 @@ cond_area <- fitted(model_def_hurdle_BuildSlope_CAR, dpar = "mu")[, "Estimate"]
 polygons_pred <- polygons_pred %>%
   mutate(
     prob_nonzero = 1 - prob_zero,
-<<<<<<< HEAD
-    cond_area   = cond_count
-=======
+    # cond_count   = cond_count
     cond_area   = cond_area
->>>>>>> 3111c52da92174cdae6631eb5d88a8cf665e1e5f
   )
 
 # Map 1: Probability of Occurrence (1 - hu)
@@ -676,10 +677,10 @@ m <- # Continuous or discrete variable using base R hcl.colors
 #     lat2 = as.numeric(bbox["ymax"])
 #   )
 
-
 m
 
-
+# Save result polygon to shp
+# st_write(polygons_pred, "C:/github/WCS-Risk-Analysis-Regression/data/shp/regre_result.gpkg", delete_dsn = TRUE)
 
 ```
 #### What if...
@@ -687,7 +688,7 @@ m
 Deforestation by mining occurs mainly near urban areas and at low elevation.  The extent of the deforested area by mining can be predicted by slope and number of public buildings (the last one with weak effect). But what about if we increase the number of public buildings where the deforestation is more likely to occur? Can this make a reduction of deforested area?  
 
 
-Yes, but very little. 
+> Yes, but very little. 
 
 ```{r}
 #|output: asis
@@ -753,6 +754,11 @@ cat(str_glue(
   "High Risk: {n_hr} of {ncol(pred_baseline)} hexagons ",
   "→ {round(hr_frac * 100)}% of total deforested area\n\n"
 ))
+
+
+## add add high 1 risk to hexagons
+polygons_pred$high_risk_def <- 0
+polygons_pred$high_risk_def[high_risk] <- 1
 
 
 # ── 4. counterfactual scenario ─────────────────────────────────────
@@ -871,6 +877,19 @@ Point-Estimate Breakeven (assuming $\beta = `r round(beta_mean, 4)`$)
 
 
 **+50 buildings/hexagon** has $P(\text{reduction} > 0) = `r round(cf$prob_reduction[6] * 100)`\%$.
+
+
+#### Which polygons are at high risk of deforestation, but have not yet been deforested?
+
+```{r}
+polygons_high_risk_no_def <- polygons_pred |> 
+  filter(high_risk_def  == 1 & deforestation_present == 0) 
+
+m + mapview(polygons_high_risk_no_def, 
+            color = "red", col.regions="red",
+            layer.name = "High Risk<br> not deforested")
+
+```
 
 
 
